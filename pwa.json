@@ -1,1 +1,11 @@
-{"artifact_slug":"a0af1bb8-c18a-4bc4-854e-1fc99273a437","build":["--name","Dear Life","--color","#0b0c0a"]}
+{
+  "artifact_slug": "a0af1bb8-c18a-4bc4-854e-1fc99273a437",
+  "build": [
+    "--name",
+    "Dear Life",
+    "--color",
+    "#0b0c0a"
+  ],
+  "source_version": "1796183271-7475",
+  "url": "https://shimarisu295.github.io/dear-life/"
+}
