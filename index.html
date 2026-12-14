@@ -1627,6 +1627,7 @@ function newEnemyAI(e,d,dt,dist,toP){const T=e.type;
    else if(dist>2.4)moveDir(e,a,d.speed,dt);else if(e.cd<=0&&e.los)startAtk(e,{kind:'circle',wind:.85,off:1.3,r:2,dmg:24,parry:true,rec:1})}return true}
  if(T==='treant'){e.trailT=(e.trailT??.7)-dt;if(e.trailT<=0){e.trailT=.75;if(Math.hypot(e.pos.x-(e.lx??0),e.pos.z-(e.lz??0))>.8){e.lx=e.pos.x;e.lz=e.pos.z;addFire(e.pos.x,e.pos.z,.8,0,3.2,0,0);G.fires[G.fires.length-1].hurtP=true}}return false}
  if(T==='wolf'){const a=chaseAngle(e,toP,dist);e.face=turnToward(e.face,dist>2?a+(e.strafe*.6):toP,7*dt);
+  /* 少し離れていれば、身を沈めてから飛びかかる */if(e.cd<=0&&e.los&&dist>2.6&&dist<5.2&&Math.random()<dt*2.2){e.face=toP;startAtk(e,{kind:'charge',wind:.45,parry:true,rec:.55,dmg:9,spd:12,dur:.34,L:4.2,W:1});return true}
   if(dist>1.7)moveDir(e,dist<4?a+e.strafe*.9:a,d.speed,dt);else if(e.cd<=0){e.face=toP;startAtk(e,{kind:'circle',wind:.32,off:.9,r:1,dmg:8,parry:true,rec:.6})}else moveDir(e,toP+Math.PI/2*e.strafe,d.speed*.6,dt);if(Math.random()<dt*.5)e.strafe*=-1;return true}
  if(T==='xbow'){const a=chaseAngle(e,toP,dist);
   if(!e.los||dist>16){e.face=turnToward(e.face,a,6*dt);moveDir(e,a,d.speed,dt)}
@@ -1702,12 +1703,12 @@ function enrichEnemy(type,res){const r=res.rig,mats=res.mats;const base=EBASE[ty
   on('head','crack',crack,()=>[[eB(.006,.07,.004),.03,.07,.122,0,0,.4],[eB(.006,.05,.004),-.035,.14,.118,0,0,-.3],[eB(.006,.04,.004),.0,.03,.125,0,0,.1]]);
  }
  else if(base==='beast'&&type==='beast'){const bone=mat(0x8a7a66),ch=mat(0x1c1612);
-  if(r.body){part(mg('beast_spk',()=>{const L=[];for(let k=0;k<7;k++)L.push([eK(.045,.2+(k%2)*.08,4),0,.28,.4-k*.13,-.5]);for(const s of [-1,1])for(let k=0;k<4;k++)L.push([eT(.2,.02,3,8,Math.PI*.7),s*.05,.0,.15-k*.12,0,Math.PI/2,s>0?-.2:Math.PI+.2]);return L}),bone,r.body,0,0,0,false);
+  if(r.body&&!r.v2){part(mg('beast_spk',()=>{const L=[];for(let k=0;k<7;k++)L.push([eK(.045,.2+(k%2)*.08,4),0,.28,.4-k*.13,-.5]);for(const s of [-1,1])for(let k=0;k<4;k++)L.push([eT(.2,.02,3,8,Math.PI*.7),s*.05,.0,.15-k*.12,0,Math.PI/2,s>0?-.2:Math.PI+.2]);return L}),bone,r.body,0,0,0,false);
    part(mg('beast_brow',()=>[[eB(.32,.05,.08),0,.13,.28],[eB(.05,.08,.18),.13,.0,.36],[eB(.05,.08,.18),-.13,.0,.36]]),ch,r.bhead,0,0,0,false);
    if(r.legs)for(const lg of r.legs)part(mg('beast_claw',()=>{const L=[];for(let k=0;k<3;k++)L.push([eK(.016,.08,3),(k-1)*.03,-.56,.05,Math.PI/2]);return L}),bone,lg,0,0,0,false)}
  }
  else if(type==='wolf'){const fur=mat(0x3e3a36),ash=mat(0x6a645a),bone=mat(0xd8d0c0);
-  if(r.body){part(mg('wolf_fur',()=>{const L=[];for(let k=0;k<9;k++)L.push([eK(.045,.17,3),0,.19,.42-k*.1,-1.25]);for(const s of [-1,1])for(let k=0;k<6;k++)L.push([eK(.05,.16,3),s*.2,-.1,.3-k*.12,Math.PI,0,s*.3]);L.push([eK(.09,.16,4),0,-.12,.42,Math.PI]);return L}),fur,r.body,0,0,0,false);
+  if(r.body&&!r.v2){part(mg('wolf_fur',()=>{const L=[];for(let k=0;k<9;k++)L.push([eK(.045,.17,3),0,.19,.42-k*.1,-1.25]);for(const s of [-1,1])for(let k=0;k<6;k++)L.push([eK(.05,.16,3),s*.2,-.1,.3-k*.12,Math.PI,0,s*.3]);L.push([eK(.09,.16,4),0,-.12,.42,Math.PI]);return L}),fur,r.body,0,0,0,false);
    part(mg('wolf_ash',()=>[[eB(.12,.02,.2),.15,.12,-.1,0,0,-.5],[eB(.1,.02,.15),-.16,.1,.15,0,0,.5]]),ash,r.body,0,0,0,false);
    if(r.legs)for(const lg of r.legs)part(mg('wolf_paw',()=>[[eS(.05,5,3),0,-.58,.03,0,0,0,1,.5,1.3],[eK(.01,.05,3),-.02,-.59,.09,Math.PI/2],[eK(.01,.05,3),.02,-.59,.09,Math.PI/2]]),bone,lg,0,0,0,false);
    if(r.bhead)part(mg('wolf_ruff',()=>{const L=[];for(let k=0;k<7;k++){const a=-1.4+k*.47;L.push([eK(.04,.14,3),Math.sin(a)*.14,-.02+Math.cos(a)*.05,-.08,-1.7,a*.5,0])}return L}),fur,r.bhead,0,0,0,false)}
@@ -1739,25 +1740,44 @@ function enrichEnemy(type,res){const r=res.rig,mats=res.mats;const base=EBASE[ty
  }
 }
 const OWN_MODEL={wolf:1,treant:1,bell:1,choir:1,digger:1,bonepile:1};
+/* ---------- 四つ足（獣・狼）：前胴と後胴に分けて背骨をしならせる。脚は二節、頭は首から。部品は色ごとにまとめて描く ---------- */
+function quadV2(r,kind){const W=kind==='wolf',P_=W?{h:.62,w:.82,L:1}:{h:.66,w:1,L:1},C1=W?0x3e3a36:0x1c1612,C2=W?0x5a544c:0x2c221a,C3=W?0x8a847a:0x3a2c22,BN=W?0xd8d0c0:0x8a7a66,
+ vm=new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.92}),em=new THREE.MeshStandardMaterial({color:0x3a1006,emissive:0xff5a10,emissiveIntensity:W?.7:1.6,flatShading:true}),
+ G_=(k,f)=>gc('q2'+kind+k,f),S=(rx,ry,rz,d)=>{const g=new THREE.SphereGeometry(1,d||7,Math.max(4,(d||7)-2));g.scale(rx,ry,rz);return g},Cy=(a,b,h,s)=>new THREE.CylinderGeometry(a,b,h,s||6),Co=(rad,h,s)=>new THREE.ConeGeometry(rad,h,s||4);
+ const body=grp(r.root,0,P_.h,0);r.body=body;const fr=grp(body,0,0,.22*P_.L);const rr=grp(body,0,0,-.24*P_.L);r.fr=fr;r.rr=rr;r.v2=true;
+ const w=P_.w;
+ /* 前胴：深い胸、肩の盛り上がり、背の毛並み（狼）か骨の棘（獣） */
+ part(G_('fr',()=>mergeG([[S(.27*w,.3,.32),Mx(0,.02,.04),C1],[S(.16*w,.14,.17),Mx(.15*w,.12,.07),C2],[S(.16*w,.14,.17),Mx(-.15*w,.12,.07),C2],[S(.2*w,.13,.22),Mx(0,-.17,.08),W?C3:C2],
+  ...Array.from({length:W?6:4},(_,k)=>[Co(W?.05:.04,W?.2:.24,3),Mx(0,.27,.16-k*.08,-1.1),W?C2:BN]),
+  ...(W?Array.from({length:8},(_,k)=>{const a=-1.3+k*.37;return [Co(.05,.18,3),Mx(Math.sin(a)*.2*w,-.02+Math.cos(a)*.06,.27,Math.PI*.85,0,Math.sin(a)*.5),C2]}):[])])),vm,fr);
+ /* 後胴：細い腰から張った尻へ */
+ part(G_('rr',()=>mergeG([[S(.21*w,.24,.26),Mx(0,.04,-.06),C1],[Cy(.17*w,.21*w,.36,7),Mx(0,0,.16,Math.PI/2),C1],[S(.15*w,.1,.18),Mx(0,-.12,.12),W?C3:C2],
+  ...Array.from({length:W?4:3},(_,k)=>[Co(W?.045:.04,W?.17:.2,3),Mx(0,.24,.06-k*.09,-1.2),W?C2:BN])])),vm,rr);
+ if(!W){for(const [g,x,y,z,rx,ry] of [[fr,.2,.05,.1,.4,.6],[fr,-.18,.1,0,-.3,-.5],[rr,.16,.08,-.05,.6,.2],[rr,-.14,0,.1,-.2,1]]){const c=part(gc('q2Crack',()=>new THREE.BoxGeometry(.03,.2,.26)),em,g,x,y,z,false);c.rotation.set(rx,ry,0)}}
+ else part(gc('q2CrackW',()=>new THREE.BoxGeometry(.02,.1,.2)),em,rr,.17,.02,-.05,false);
+ /* 首と頭：前へ伸びる鼻面、下顎、牙、眼、角（獣）か立った耳（狼） */
+ const nk=grp(fr,0,.17,.28);r.bhead=nk;nk.rotation.x=.15;
+ part(G_('neck',()=>mergeG([[Cy(.11*w,.15*w,.26,6),Mx(0,.02,.02,1.1),C1],...(W?Array.from({length:6},(_,k)=>{const a=-1.2+k*.48;return [Co(.05,.16,3),Mx(Math.sin(a)*.12,.06,-.03+Math.cos(a)*.04,-.6,0,Math.sin(a)*.6),C2]}):[])])),vm,nk);
+ const hd=grp(nk,0,.1,.13);r.hd=hd;
+ part(G_('head',()=>mergeG([[S(.13*w,.12,.14),Mx(0,0,0),C2],[Cy(W?.045:.06,W?.09:.11,W?.3:.26,6),Mx(0,-.03,.19,Math.PI/2),W?C1:C2],[S(.03,.025,.03,5),Mx(0,-.01,.34),0x0a0806],
+  [new THREE.BoxGeometry(.2*w,.04,.09),Mx(0,.07,.07,-.2),C1],
+  ...(W?[[Co(.045,.15,3),Mx(.07,.13,-.03,0,0,-.25),C1],[Co(.045,.15,3),Mx(-.07,.13,-.03,0,0,.25),C1]]:[[Co(.045,.34,5),Mx(.09,.1,-.02,-.9,0,-.4),BN],[Co(.045,.34,5),Mx(-.09,.1,-.02,-.9,0,.4),BN],[Co(.03,.16,4),Mx(.14,.02,-.04,-.3,0,-1.2),BN],[Co(.03,.16,4),Mx(-.14,.02,-.04,-.3,0,1.2),BN]]),
+  [Co(.013,.07,3),Mx(.03,-.08,.31,Math.PI),BN],[Co(.013,.07,3),Mx(-.03,-.08,.31,Math.PI),BN]])),vm,hd);
+ for(const x of [-.06,.06])part(gc('q2Eye',()=>new THREE.SphereGeometry(.022,5,4)),W?gc('q2EyeW',()=>new THREE.MeshBasicMaterial({color:0xffb040})):em,hd,x*w,.03,.12,false);
+ const jaw=grp(hd,0,-.07,.04);r.jaw=jaw;part(G_('jaw',()=>mergeG([[new THREE.BoxGeometry(W?.07:.1,.035,W?.25:.24),Mx(0,0,.13),C1],[Co(.011,.05,3),Mx(.025,.03,.22),BN],[Co(.011,.05,3),Mx(-.025,.03,.22),BN]])),vm,jaw);
+ /* 脚：上と下の二節。前脚はまっすぐ、後脚はかかとが後ろへ折れる */
+ r.legs=[];r.lower=[];const LG=(fr_,x,y,z,hind)=>{const up=grp(fr_,x,y,z),lo=grp(up,0,-.3,0);lo.rotation.x=hind?-.55:0;if(hind)up.rotation.x=.35;
+  part(G_(hind?'thH':'thF',()=>mergeG([[Cy(hind?.08*w:.07*w,.05*w,.32,6),Mx(0,-.15,0),C1],...(hind?[[S(.1*w,.12,.12),Mx(0,-.02,-.01),C1]]:[])])),vm,up);
+  part(G_('shin',()=>mergeG([[Cy(.045*w,.035*w,.3,5),Mx(0,-.15,0),C1],[S(.055*w,.03,.07,5),Mx(0,-.3,.025),C2],[Co(.012,.05,3),Mx(.02,-.3,.08,Math.PI/2),BN],[Co(.012,.05,3),Mx(-.02,-.3,.08,Math.PI/2),BN]])),vm,lo);
+  r.legs.push(up);r.lower.push(lo)};
+ LG(fr,-.14*w,-.16,.1,false);LG(fr,.14*w,-.16,.1,false);LG(rr,-.13*w,-.14,-.08,true);LG(rr,.13*w,-.14,-.08,true);
+ /* 尾：三節でしなる */r.tail=[];let tp=grp(rr,0,.12,-.3);tp.rotation.x=W?-.9:-.5;for(let k=0;k<3;k++){const s=grp(tp,0,0,0);part(G_('tail'+k,()=>{const g=Cy((W?.075:.05)*(1-k*.25),(W?.06:.035)*(1-k*.3),.2,5);g.translate(0,-.1,0);return g}),vm,s,0,0,0,false);r.tail.push(s);const nx=grp(s,0,-.19,0);tp=nx}
+ r.flames=[];return {vm,em}}
 function makeOwnModel(type){let d,r,m;const eyes=(par,y,z,sp,col)=>{const em=new THREE.MeshBasicMaterial({color:col||0xff5a3a});for(const x of [-sp,sp])part(gc('eEye2',()=>new THREE.SphereGeometry(.026,4,3)),em,par,x,y,z,false)};
  if(type==='wolf'){// 灰狼：痩せた胴、長い鼻面、立った耳、垂れた尾。灰に焦げた毛並み
   d={thigh:.3,shin:.3,torso:.3,shoulder:.2,hipW:.1,up:.2,fore:.2,neck:.1};r=skeleton(d);
   m={fur:M(0x3e3a36,{flatShading:true}),fur2:M(0x5a544c,{flatShading:true}),ash:M(0x8a847a,{flatShading:true}),ember:new THREE.MeshStandardMaterial({color:0x3a1006,emissive:0xff5a10,emissiveIntensity:1.2,flatShading:true}),bone:M(0xd8d0c0)};
-  const body=grp(r.root,0,.62,0);r.body=body;
-  part(gc('wfBody',()=>{const g=new THREE.DodecahedronGeometry(.3,0);g.scale(.75,.75,1.7);return g}),m.fur,body);
-  part(gc('wfChest',()=>{const g=new THREE.DodecahedronGeometry(.27,0);g.scale(.85,1,1);return g}),m.fur2,body,0,.05,.3);
-  for(let k=0;k<6;k++)part(gc('wfMane',()=>{const g=new THREE.ConeGeometry(.06,.24,3);g.rotateX(-1.2);return g}),m.fur,body,rand(-.12,.12),.2,.25-k*.1,false);
-  part(gc('wfCrack',()=>new THREE.BoxGeometry(.025,.12,.22)),m.ember,body,.2,0,-.1,false);
-  const nk=grp(body,0,.18,.5);r.bhead=nk;
-  part(gc('wfHead',()=>{const g=new THREE.DodecahedronGeometry(.17,0);g.scale(1,.9,1.1);return g}),m.fur2,nk);
-  part(gc('wfSnout',()=>{const g=new THREE.BoxGeometry(.13,.1,.28);g.translate(0,0,.14);return g}),m.fur,nk,0,-.02,.1);
-  const jaw=grp(nk,0,-.08,.1);r.jaw=jaw;part(gc('wfJaw',()=>{const g=new THREE.BoxGeometry(.11,.04,.24);g.translate(0,0,.12);return g}),m.fur,jaw);
-  for(const x of [-.03,.03])part(gc('wfFang',()=>{const g=new THREE.ConeGeometry(.012,.06,3);g.rotateX(Math.PI);return g}),m.bone,nk,x,-.07,.33,false);
-  for(const x of [-.08,.08])part(gc('wfEar',()=>new THREE.ConeGeometry(.045,.16,3)),m.fur,nk,x,.15,-.03,false).rotation.z=x>0?-.2:.2;
-  eyes(nk,.04,.14,.06,0xffb040);
-  r.legs=[];for(const [x,z] of [[-.13,.32],[.13,.32],[-.13,-.32],[.13,-.32]]){const lg=grp(body,x,-.05,z);part(gc('wfLeg',()=>{const g=new THREE.CylinderGeometry(.045,.03,.58,4);g.translate(0,-.29,0);return g}),m.fur2,lg);r.legs.push(lg)}
-  const tl=grp(body,0,.08,-.48);tl.rotation.x=-.9;part(gc('wfTail',()=>{const g=new THREE.ConeGeometry(.07,.5,4);g.translate(0,-.25,0);return g}),m.fur,tl);
-  r.flames=[];r.root.scale.setScalar(.85)}
+  {const q=quadV2(r,'wolf');m.vm=q.vm;m.ember=q.em;r.root.scale.setScalar(.85)}}
  else if(type==='treant'){// 燃える樹人：幹の胴、枝の腕、根の脚。洞の顔と燻る割れ目
   d={thigh:.5,shin:.5,torso:.75,shoulder:.32,hipW:.16,up:.55,fore:.55,neck:.08};r=skeleton(d);
   m={bark:M(0x241c16,{flatShading:true}),bark2:M(0x342820,{flatShading:true}),ember:new THREE.MeshStandardMaterial({color:0x3a1006,emissive:0xff5a10,emissiveIntensity:1.8,flatShading:true}),hole:gc('trHole',()=>new THREE.MeshBasicMaterial({color:0xffa040}))};
@@ -1851,17 +1871,8 @@ function makeEnemyModel(type){
  }else if(type==='beast'){
   d={thigh:.3,shin:.3,torso:.3,shoulder:.2,hipW:.1,up:.2,fore:.2,neck:.1};r=skeleton(d);
   m={char:M(0x1c1612),ember:new THREE.MeshStandardMaterial({color:0x5a1a04,emissive:0xff5a10,emissiveIntensity:1.6,flatShading:true}),bone:M(0x8a7a66),fire:gc('bfFire',()=>new THREE.MeshBasicMaterial({color:0xff8a2a,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false}))};
-  const body=grp(r.root,0,.62,0);r.body=body;
-  part(gc('bsBody',()=>{const g=new THREE.DodecahedronGeometry(.42,0);g.scale(.8,.7,1.5);return g}),m.char,body);
-  for(let k=0;k<5;k++)part(gc('bsCrack',()=>new THREE.BoxGeometry(.03,.2,.3)),m.ember,body,rand(-.3,.3),rand(-.05,.2),rand(-.4,.4),false).rotation.set(rand(-1,1),rand(-1,1),rand(-1,1));
-  const nk=grp(body,0,.15,.55);r.bhead=nk;
-  part(gc('bsHead',()=>{const g=new THREE.BoxGeometry(.3,.28,.42);g.translate(0,0,.15);return g}),m.char,nk);
-  const jaw=grp(nk,0,-.1,.05);r.jaw=jaw;part(gc('bsJaw',()=>{const g=new THREE.BoxGeometry(.24,.07,.36);g.translate(0,0,.16);return g}),m.char,jaw);
-  for(const x of [-.08,.08])part(gc('bsFang',()=>{const g=new THREE.ConeGeometry(.02,.1,3);g.rotateX(Math.PI);return g}),m.bone,nk,x,-.08,.32,false);
-  for(const x of [-.1,.1]){part(gc('bsEye',()=>new THREE.SphereGeometry(.03,4,3)),m.ember,nk,x,.06,.32,false);const h=part(gc('bsHorn2',()=>{const g=new THREE.ConeGeometry(.04,.3,4);g.translate(0,.15,0);return g}),m.bone,nk,x,.12,0);h.rotation.set(-.8,0,x>0?-.3:.3)}
-  r.legs=[];for(const [x,z] of [[-.2,.4],[.2,.4],[-.2,-.4],[.2,-.4]]){const lg=grp(body,x,-.1,z);part(gc('bsLeg',()=>{const g=new THREE.CylinderGeometry(.07,.05,.55,5);g.translate(0,-.27,0);return g}),m.char,lg);r.legs.push(lg)}
-  r.flames=[];for(let k=0;k<6;k++){const f=part(gc('bsFlame',()=>{const g=new THREE.ConeGeometry(.09,.4,5);g.translate(0,.2,0);return g}),m.fire,body,0,.25,.35-k*.15,false);f.rotation.x=-.4;r.flames.push(f)}
-  const tl=part(gc('bsTail',()=>{const g=new THREE.ConeGeometry(.06,.5,4);g.rotateX(-Math.PI/2);g.translate(0,0,-.25);return g}),m.char,body,0,.1,-.6);tl.rotation.x=.5;
+  {const q=quadV2(r,'beast');m.vm=q.vm;m.ember=q.em;
+   r.flames=[];for(let k=0;k<6;k++){const g=k<3?r.fr:r.rr,f=part(gc('bsFlame',()=>{const g=new THREE.ConeGeometry(.09,.4,5);g.translate(0,.2,0);return g}),m.fire,g,0,.26,k<3?.12-k*.1:.02-(k-3)*.1,false);f.rotation.x=-.4;r.flames.push(f)}}
  }else if(type==='mimic'){
   d={thigh:.2,shin:.2,torso:.3,shoulder:.2,hipW:.1,up:.2,fore:.2,neck:.1};r=skeleton(d);
   m={wood:M(0x6a4428),iron:M(0x8a7a4a,{metalness:.6,roughness:.4}),mouth:M(0x4a0a0a),tooth:M(0xe8e0c8),tongue:M(0xb03040)};
@@ -2025,6 +2036,26 @@ function hitReact(e,p,dt){const h=e.hr;if(!h)return 0;h.t+=dt;const u=h.t/h.dur;
  addP(p,'spine',[-.6*env,0,0]);addP(p,'head',[-.5*env,0,0]);addP(p,'armL',[.5*env,0,.6*env]);addP(p,'armR',[.5*env,0,-.6*env]);addP(p,'thighL',[.25*env,0,0]);addP(p,'shinL',[.3*env,0,0]);return 0}
 function enemyPose(e,dt,speed){
  const r=e.rig,t=EBASE[e.type]||e.type,p={};const kn=t==='knight'||t==='boss'||t==='guard';
+ if(t==='beast'&&r.v2){/* 四つ足：跳ねるような駆け足（前と後ろが交互に着く）で背骨がしなる。噛む・飛びかかる前は身を沈め、跳んで、着地で踏ん張る */
+  const sp=clamp(speed/4.5,0,1.25);r.phase=(r.phase||0)+dt*(speed*2.4+1.2);const ph=r.phase,b=r.body,W=e.type==='wolf',H=W?.62:.66;
+  const a=e.atk,st=e.st,wk=st==='wind'&&a?clamp(e.t/a.wind,0,1):0,dk=st==='dash'&&a?clamp(e.t/(a.dur||.5),0,1):0,rk=st==='rec'?clamp(1-e.t/.35,0,1):0,big=a&&a.kind==='charge';
+  const ease=(o,v,k)=>o+(v-o)*Math.min(1,dt*k);
+  let fu=Math.sin(ph)*.75*sp,hu=Math.sin(ph+Math.PI*.9)*.7*sp,fl=Math.max(0,-Math.sin(ph+.5))*.9*sp,hl=Math.max(0,Math.sin(ph+.4))*.7*sp,flex=Math.sin(ph)*.13*sp,y=H+Math.abs(Math.sin(ph))*.06*sp,pitch=0,hx=.15-flex*.6,jaw=.08+Math.sin(G.time*6)*.03,lift=0;
+  if(st==='sleep'){y=H-.25;fu=-1.3;hu=1.2;fl=1.6;hl=-1.5;pitch=0;hx=.5;jaw=.02}
+  if(wk>0){const q=eOut3(wk);y-=(big?.2:.1)*q;pitch=big?-.12*q:.2*q;fu=-.25*q;hu=.55*q;fl=.5*q;hl=-.4*q;hx=big?.05:.4*q;jaw=big?.3*q:.6*q;flex=-.1*q}
+  if(dk>0){const arc=Math.sin(dk*Math.PI);lift=arc*(big?.55:.4);pitch=-.25+dk*.4;fu=-1.1;hu=1.1;fl=.15;hl=-.2;flex=.12;hx=-.1;jaw=.7}
+  if(st==='rec'&&e.t<.35){y-=.12*rk;fu=-.35*rk;hu=.45*rk;fl=.55*rk;hl=-.5*rk;pitch=.1*rk;jaw=.6*rk}
+  if(st==='stagger'){pitch=-.2;hx=-.3;jaw=.4}
+  if(st==='dead')y-=.3;
+  b.position.y=ease(b.position.y,y,14);b.rotation.x=ease(b.rotation.x,pitch,12);r.root.position.y+=lift;
+  r.fr.rotation.x=ease(r.fr.rotation.x,flex,14);r.rr.rotation.x=ease(r.rr.rotation.x,-flex,14);
+  const L=r.legs,Lo=r.lower;L[0].rotation.x=ease(L[0].rotation.x,fu,16);L[1].rotation.x=ease(L[1].rotation.x,st==='chase'||st==='sleep'?Math.sin(ph+.35)*.75*sp+(st==='sleep'?-1.3:0):fu,16);
+  L[2].rotation.x=ease(L[2].rotation.x,.35+hu,16);L[3].rotation.x=ease(L[3].rotation.x,.35+(st==='chase'||st==='sleep'?Math.sin(ph+Math.PI*.9+.35)*.7*sp+(st==='sleep'?1.2:0):hu),16);
+  Lo[0].rotation.x=ease(Lo[0].rotation.x,fl,16);Lo[1].rotation.x=ease(Lo[1].rotation.x,fl,16);Lo[2].rotation.x=ease(Lo[2].rotation.x,-.55+hl,16);Lo[3].rotation.x=ease(Lo[3].rotation.x,-.55+hl,16);
+  /* 頭は胴の揺れを打ち消して、主人公の方を向く */const toP=Math.atan2(P.pos.x-e.pos.x,P.pos.z-e.pos.z);let yaw=angDiff(toP,e.face);yaw=clamp(yaw,-.7,.7)*(st==='chase'||st==='wind'?1:.3);
+  r.bhead.rotation.x=ease(r.bhead.rotation.x,hx-b.rotation.x*.6,12);r.bhead.rotation.y=ease(r.bhead.rotation.y,yaw,8);r.jaw.rotation.x=ease(r.jaw.rotation.x,jaw,18);
+  r.tail.forEach((s,k)=>{s.rotation.x=Math.sin(G.time*(W?7:4)+k*.8)*.12+(st==='wind'?-.2:sp*.15)*(k+1)*.4;s.rotation.z=Math.sin(G.time*(W?5:3)+k)*.18*(1+sp)});
+  r.flames.forEach((f,k)=>{f.scale.y=.7+Math.sin(G.time*12+k*1.7)*.35+(st==='dash'?.6:0)});return}
  if(t==='beast'){const sp=clamp(speed/4,0,1.3);r.phase+=dt*(speed*2.2+1);const b=r.body;
   r.legs.forEach((lg,k)=>lg.rotation.x=Math.sin(r.phase+(k===0||k===3?0:Math.PI))*.7*sp);
   b.position.y=.62+Math.abs(Math.sin(r.phase))*.05*sp-(e.st==='dead'?.3:0);
@@ -2082,6 +2113,7 @@ function enemyPose(e,dt,speed){
  /* 盾持ちは大技でも盾を前に構えたまま、片手で振りかぶる */
  if(t==='knight'&&!r.grip&&p.armL&&p.armL[0]<-1.8){p.armL=[-1.15,-.4,.1];p.foreL=[-.6,0,0]}
  if(e.broken&&e.st==='stagger'){/* 体勢を崩して片膝をつく */const q=Math.min(1,e.t/.25);p.spine=[.55*q,0,0];p.head=[.4*q,0,0];p.thighL=[-1.45*q,0,0];p.shinL=[1.55*q,0,0];p.thighR=[.25*q,0,0];p.shinR=[1.9*q,0,0];p.armL=[-.2,0,.35];p.armR=[-.35*q,0,-.3];p.foreR=[-.3,0,0];r.hips.position.y-=.42*q*(e.sc||1)}
+ else if(e.type==='boss'&&G.phase3&&e.st!=='dead'){/* 仇の最後のあがき：片膝をついたまま剣を振る */const q=Math.min(1,(G.time-(e.kneelT||(e.kneelT=G.time)))/.6);p.thighL=[-1.45*q,0,0];p.shinL=[1.55*q,0,0];p.thighR=[.25*q,0,0];p.shinR=[1.9*q,0,0];p.spine=[(p.spine?p.spine[0]:0)+.12*q,p.spine?p.spine[1]:0,p.spine?p.spine[2]:0];r.hips.position.y-=.42*q*(e.sc||1)}
  const hrc=hitReact(e,p,dt);if(hrc)r.hips.position.y-=hrc*(e.sc||1);
  if(e.noShield&&e.st!=='dead'){p.armL=[-.25,0,.3];p.foreL=[-.35,0,0];p.handL=[0,0,0]}/* 盾を失った腕は下ろす */
  applyPose(r,p,e.hr||(e.st==='stagger'&&e.parried&&e.t<.12)?1-Math.pow(2e-6,dt):1-Math.pow(.0005,dt));
@@ -3582,6 +3614,10 @@ function decorZoneBoss(e,B){const r=e.rig,mats=[];const SM=(c,o)=>{const m=M(c,o
   e.zbEmber=true}
  for(const mt of mats){if(mt.userData.emi===undefined){mt.userData.emi=mt.emissive.getHex();mt.userData.emiI=mt.emissiveIntensity}e.mats.push(mt)}}
 /* ---------- 主の第二形態 ---------- */
+/* 形態が変わるとき、新しく付いた部品を一斉に出さず、1秒ほどかけて順に生やす */
+function growIn(e,before){const roots=[];e.g.traverse(o=>{if(!before.has(o)&&before.has(o.parent))roots.push(o)});
+ roots.forEach((o,i)=>{const s0=o.scale.clone(),dl=Math.min(.6,i*.035);o.scale.multiplyScalar(.01);const bo=x=>{const c=1.7;x=clamp(x,0,1);return 1+(c+1)*Math.pow(x-1,3)+c*Math.pow(x-1,2)};
+  cfx.push({t:0,dur:dl+.55,up:f=>{const k=bo((f.t-dl)/.55);o.scale.set(Math.max(.01,s0.x*k),Math.max(.01,s0.y*k),Math.max(.01,s0.z*k));if(!f.sp&&f.t>dl){f.sp=1;if(o.isMesh||o.children.length){const w=o.getWorldPosition(new V());burst(w,0xffe0b0,3,1.5,1.5,.4)}}},done:()=>o.scale.copy(s0)})})}
 const AWAKE_LINE={exec:'まだ……首が足りぬ',exorcist:'水底へ還れ、異端よ',knight:'燃えろ。灰になるまで',boss:'まだ、終われぬ'};
 function bossAwaken(e,stage){// stage 2：第二形態 / 3：聖騎士の最後
  const col=e.type==='boss'?(stage===3?0xff7a5a:0xfff0c0):e.zb.col;
@@ -3592,7 +3628,7 @@ function bossAwaken(e,stage){// stage 2：第二形態 / 3：聖騎士の最後
   G.shake=.8;G.bigHitT=.35;SFX.heavy();noise(1.2,.35,220,1,'lowpass');tone(110,1,'sawtooth',.08,55);
   shockRing(e.pos.x,e.pos.z,9,col,.7);later(.15,()=>shockRing(e.pos.x,e.pos.z,6,col,.5));burst(e.pos.clone().setY(1.5*(e.sc||1)),col,50,9,5,1);
   const a=Math.atan2(P.pos.x-e.pos.x,P.pos.z-e.pos.z),d=Math.hypot(P.pos.x-e.pos.x,P.pos.z-e.pos.z);if(d<7&&P.st!=='dead')P.kb.set(Math.sin(a)*14,0,Math.cos(a)*14);
-  ph2Look(e,stage);showMsg((e.zb?e.zb.name:NEMESIS)+'「'+(stage===3?'この命、すべて焼き尽くそう':AWAKE_LINE[e.type==='boss'?'boss':e.zb.type])+'」',2.4)})}
+  {const before=new Set();e.g.traverse(o=>before.add(o));ph2Look(e,stage);growIn(e,before)}if(stage===3&&e.type==='boss')e.spdMul=.4;showMsg((e.zb?e.zb.name:NEMESIS)+'「'+(stage===3?'この命、すべて焼き尽くそう':AWAKE_LINE[e.type==='boss'?'boss':e.zb.type])+'」',2.4)})}
 function ph2Look(e,stage){const r=e.rig,B=e.zb,t=B?B.type:'boss',sc=e.sc||1;
  const setE=(mt,c,i)=>{mt.emissive.setHex(c);mt.emissiveIntensity=i;mt.userData.emi=c;mt.userData.emiI=i};
  const add=(m,par,x,y,z)=>{const o=new THREE.Mesh(...m);o.position.set(x,y,z);par.add(o);return o};
