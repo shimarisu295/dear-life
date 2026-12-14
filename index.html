@@ -842,7 +842,7 @@ function heroModel(r,human,m){const bin=Uint8Array.from(atob(HERO_MDL.b64),c=>c.
   const g=new THREE.BufferGeometry(),pos=new Float32Array(n*3),nr=new Float32Array(n*3),col=new Float32Array(n*3);const lin=x=>{x/=255;return x<=.04045?x/12.92:Math.pow((x+.055)/1.055,2.4)};
   for(let i=0;i<n*3;i++){pos[i]=P[i]/16000;nr[i]=N[i]/127;col[i]=lin(C[i])}
   g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('normal',new THREE.BufferAttribute(nr,3));g.setAttribute('color',new THREE.BufferAttribute(col,3));
-  const G_=r[bone];if(!G_)continue;const bm=new THREE.Matrix4().multiplyMatrices(invRoot,G_.matrixWorld).invert();g.applyMatrix4(bm);g.computeBoundingSphere();
+  const G_=r[bone];if(!G_)continue;const bm=new THREE.Matrix4().multiplyMatrices(invRoot,G_.matrixWorld).invert();g.applyMatrix4(bm);/* 面ごとの角ばった陰影（PS1らしく） */g.computeVertexNormals();g.computeBoundingSphere();
   const mesh=new THREE.Mesh(g,MAT[kind]||cloth);mesh.castShadow=true;G_.add(mesh);human.push(mesh)}
  /* 古い部品の目印（ほつれ）を動かす処理は、隠したまま回しておく */}
 function buildHero(){
