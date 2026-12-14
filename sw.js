@@ -1,4 +1,4 @@
-const CACHE='dear-life-1bc0e0d3db';
+const CACHE='dear-life-003908067d';
 const CORE=["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png", "./vendor/three.module.min.js"];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});

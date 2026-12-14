@@ -339,6 +339,7 @@ body.photo #hud,body.photo #relHud,body.photo #nmCard,body.photo #photoBtn,body.
     <div class="row"><label for="sAmb">環境音</label><input type="range" id="sAmb" min="0" max="100" step="5"><span id="vAmb"></span></div>
     <div class="row"><label for="sBgm">音楽</label><input type="range" id="sBgm" min="0" max="100" step="5"><span id="vBgm"></span></div>
     <div class="row"><label for="sShake">画面の揺れ</label><input type="range" id="sShake" min="0" max="100" step="10"><span id="vShake"></span></div>
+    <div class="row"><span>表示</span><div class="seg" id="sRetro"><button data-r="1">レトロ</button><button data-r="0">なめらか</button></div><span></span></div>
     <div class="row"><span>画質</span><div class="seg" id="sQual"><button data-q="0">軽い</button><button data-q="1">標準</button><button data-q="2">高い</button></div><span></span></div>
     <h3>操作</h3>
     <div class="ctl">
@@ -363,6 +364,11 @@ body.photo #hud,body.photo #relHud,body.photo #nmCard,body.photo #photoBtn,body.
 </div>
 <script type="module">
 import * as THREE from './vendor/three.module.min.js';
+/* F PS1風：頂点を粗い格子に吸着させて、わずかに揺れるポリゴンにする（表示の設定で切り替え） */
+const PV0=THREE.ShaderChunk.project_vertex;
+const PV_SNAP=PV0+'\n{vec2 sg=vec2(240.,135.);gl_Position.xy=floor(gl_Position.xy/gl_Position.w*sg+.5)/sg*gl_Position.w;}';
+function setSnap(on){THREE.ShaderChunk.project_vertex=on?PV_SNAP:PV0}
+try{setSnap((JSON.parse(localStorage.getItem('akuma_set')||'{}').retro??1)!==0)}catch(_){setSnap(true)}
 {
 const $=id=>document.getElementById(id);
 const V=THREE.Vector3;
@@ -6121,13 +6127,50 @@ function startGame(aby){
  later(3,takerWatch);/* 前の旅で魂を連れ去った悪魔が待っている */
 
 }
+/* ---------- 画面の仕上げ（F レトロ表示 ＋ G 後処理） ----------
+   レトロ：低い解像度で描いて、色の段数を減らし、細かな点模様（ディザ）でつなぐ。拡大は角ばったまま。
+   後処理：明るい所のにじみ（炎・悪魔の力・刃）、暗部は冷たく明部は暖かく、四隅を暗く、粒子ノイズ。 */
+const PP={};
+function ppInit(){const ex=renderer.extensions,hf=renderer.capabilities.isWebGL2&&(ex.has('EXT_color_buffer_half_float')||ex.has('EXT_color_buffer_float'));/* 半精度が描けない端末は8bitで */
+ const rt=(w,h,lin)=>{const t=new THREE.WebGLRenderTarget(w,h,{minFilter:lin?THREE.LinearFilter:THREE.NearestFilter,magFilter:lin?THREE.LinearFilter:THREE.NearestFilter,type:hf?THREE.HalfFloatType:THREE.UnsignedByteType});return t};
+ PP.main=rt(2,2,false);PP.main.depthBuffer=true;PP.b1=rt(2,2,true);PP.b2=rt(2,2,true);
+ PP.cam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);PP.quad=new THREE.Mesh(new THREE.PlaneGeometry(2,2));PP.scn=new THREE.Scene();PP.scn.add(PP.quad);PP.quad.frustumCulled=false;
+ const vs='varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}';
+ PP.bright=new THREE.ShaderMaterial({uniforms:{t:{value:null},th:{value:.62}},vertexShader:vs,fragmentShader:'uniform sampler2D t;uniform float th;varying vec2 vUv;void main(){vec3 c=texture2D(t,vUv).rgb;float l=max(c.r,max(c.g,c.b));gl_FragColor=vec4(c*smoothstep(th,th+.5,l),1.);}'});
+ PP.blur=new THREE.ShaderMaterial({uniforms:{t:{value:null},d:{value:new THREE.Vector2()}},vertexShader:vs,fragmentShader:'uniform sampler2D t;uniform vec2 d;varying vec2 vUv;void main(){vec3 c=texture2D(t,vUv).rgb*.227;c+=(texture2D(t,vUv+d*1.385).rgb+texture2D(t,vUv-d*1.385).rgb)*.316;c+=(texture2D(t,vUv+d*3.23).rgb+texture2D(t,vUv-d*3.23).rgb)*.07;gl_FragColor=vec4(c,1.);}'});
+ PP.fin=new THREE.ShaderMaterial({uniforms:{t:{value:null},b:{value:null},res:{value:new THREE.Vector2()},retro:{value:1},time:{value:0},bloom:{value:.85}},vertexShader:vs,fragmentShader:`
+uniform sampler2D t,b;uniform vec2 res;uniform float retro,time,bloom;varying vec2 vUv;
+float bay(vec2 p){ivec2 q=ivec2(mod(p,4.));int i=q.x+q.y*4;float m[16]=float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);for(int k=0;k<16;k++)if(k==i)return m[k]/16.-.47;return 0.;}
+vec3 toS(vec3 c){return mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c));}
+float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+void main(){vec2 px=floor(vUv*res);vec3 c=texture2D(t,vUv).rgb+texture2D(b,vUv).rgb*bloom;
+ /* 色調：暗部は青緑寄り、明部は琥珀寄り、少し彩度を落として締める */
+ float l=dot(c,vec3(.299,.587,.114));c=mix(vec3(l),c,.88);c*=mix(vec3(.86,.95,1.08),vec3(1.1,1.,.84),smoothstep(.04,.6,l));
+ c=c/(1.+c*.18)*1.22;vec3 s=pow(toS(clamp(c,0.,1.)),vec3(.93));
+ /* 四隅を暗く */vec2 q=vUv-.5;s*=1.-dot(q,q)*.9;
+ /* 粒子ノイズ */s+=(h(px+fract(time)*91.)-.5)*.035;
+ if(retro>.5){/* 色を32段に減らし、4×4の点模様でつなぐ */float L=31.;s=floor(s*L+.5+bay(px)*.9)/L;}
+ gl_FragColor=vec4(clamp(s,0.,1.),1.);}`});
+ PP.ok=true}
+function renderPost(dt){if(!PP.ok)ppInit();const cv=renderer.domElement,W=cv.width,H=cv.height;if(!W||!H){renderer.render(scene,camera);return}
+ const retro=SET.retro!==0,lh=retro?(SET.q===0?216:SET.q===2?360:288):H,lw=Math.max(2,Math.round(lh*W/H)),hw=Math.max(2,lw>>2),hh=Math.max(2,lh>>2);
+ const smp=retro||!renderer.capabilities.isWebGL2?0:4;if(PP.main.samples!==smp){PP.main.dispose();PP.main.samples=smp}/* なめらか表示では縁のギザギザを消す */
+ if(PP.main.width!==lw||PP.main.height!==lh)PP.main.setSize(lw,lh);if(PP.b1.width!==hw||PP.b1.height!==hh){PP.b1.setSize(hw,hh);PP.b2.setSize(hw,hh)}
+ const pr=renderer.getPixelRatio();
+ renderer.setRenderTarget(PP.main);renderer.render(scene,camera);
+ PP.quad.material=PP.bright;PP.bright.uniforms.t.value=PP.main.texture;renderer.setRenderTarget(PP.b1);renderer.render(PP.scn,PP.cam);
+ PP.quad.material=PP.blur;PP.blur.uniforms.t.value=PP.b1.texture;PP.blur.uniforms.d.value.set(1/hw,0);renderer.setRenderTarget(PP.b2);renderer.render(PP.scn,PP.cam);
+ PP.blur.uniforms.t.value=PP.b2.texture;PP.blur.uniforms.d.value.set(0,1/hh);renderer.setRenderTarget(PP.b1);renderer.render(PP.scn,PP.cam);
+ PP.quad.material=PP.fin;const U=PP.fin.uniforms;U.t.value=PP.main.texture;U.b.value=PP.b1.texture;U.res.value.set(lw,lh);U.retro.value=retro?1:0;U.time.value=G.time;
+ renderer.setRenderTarget(null);renderer.render(PP.scn,PP.cam)}
 /* ---------- 設定 ---------- */
-const SET={sfx:80,amb:80,bgm:70,shake:100,q:1};try{Object.assign(SET,JSON.parse(localStorage.getItem('akuma_set')||'{}'))}catch(_){}
+const SET={sfx:80,amb:80,bgm:70,shake:100,q:1,retro:1};try{Object.assign(SET,JSON.parse(localStorage.getItem('akuma_set')||'{}'))}catch(_){}
 function applySet(){if(master)master.gain.value=SET.sfx/80;const sh=SET.q>0;if(renderer.shadowMap.enabled!==sh){renderer.shadowMap.enabled=sh;scene.traverse(o=>{if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.needsUpdate=true)})}const dpr=Math.min(devicePixelRatio,isTouch?1.5:2);renderer.setPixelRatio(SET.q===0?Math.min(1,dpr)*.75:SET.q===2?Math.min(devicePixelRatio,2.5):dpr);resize();
  $('vSfx').textContent=SET.sfx;$('vAmb').textContent=SET.amb;$('vBgm').textContent=SET.bgm;$('sBgm').value=SET.bgm;$('vShake').textContent=SET.shake;$('sSfx').value=SET.sfx;$('sAmb').value=SET.amb;$('sShake').value=SET.shake;
- for(const b of $('sQual').children)b.classList.toggle('on',+b.dataset.q===SET.q);try{localStorage.setItem('akuma_set',JSON.stringify(SET))}catch(_){}}
+ for(const b of $('sQual').children)b.classList.toggle('on',+b.dataset.q===SET.q);for(const b of $('sRetro').children)b.classList.toggle('on',+b.dataset.r===SET.retro);try{localStorage.setItem('akuma_set',JSON.stringify(SET))}catch(_){}}
 for(const [id,k] of [['sSfx','sfx'],['sAmb','amb'],['sBgm','bgm'],['sShake','shake']])$(id).addEventListener('input',e=>{SET[k]=+e.target.value;applySet();if(k==='sfx'){audioOn();tone(660,.08,'sine',.06)}if(k==='shake')G.shake=.4*SET.shake/100});
 for(const b of $('sQual').children)b.addEventListener('click',()=>{SET.q=+b.dataset.q;applySet()});
+for(const b of $('sRetro').children)b.addEventListener('click',()=>{const v=+b.dataset.r;if(v!==SET.retro){SET.retro=v;setSnap(!!v);scene.traverse(o=>{if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.needsUpdate=true)})}applySet()});
 $('setBtn').addEventListener('click',()=>{audioOn();ambStart();$('title').classList.add('hide');$('settings').classList.remove('hide');$('sSfx').focus()});
 $('setBack').addEventListener('click',()=>{$('settings').classList.add('hide');$('title').classList.remove('hide');$('setBtn').focus()});
 applySet();
@@ -6182,7 +6225,7 @@ function frame(now){
  }else if(G.state!=='play'){G.time+=dt;if(G.state!=='title')G.yaw+=dt*.08;mouseDX=0}else if(G.photo){mouseDX=0;dt=0}else{mouseDX=0;renderPreview(dt);dt=0}
  inp.down={};inp.up={};
  updateParts(dt);updateFlames(dt);updUnderwater(dt);animatePlayer(dt);updateTrail(dt);updateImpact(dt);updateCamera(dt);if(G.photo)photoCam();updateOcclusion();
- renderer.render(scene,camera);
+ renderPost(dt);
 }
 requestAnimationFrame(frame);
 }
