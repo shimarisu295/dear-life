@@ -785,7 +785,7 @@ function bossDetail(e){const r=e.rig;if(!r||r.dtl||!r.spine)return;r.dtl=[];cons
  else if(type==='exorcist'){add(gc('bdRosary',()=>{const L=[];for(let k=0;k<18;k++){const a=k/17*Math.PI;L.push([new THREE.SphereGeometry(.016,4,3),mxq(Math.cos(a)*.14,-.02-Math.sin(a)*.22,.17)])}L.push([new THREE.BoxGeometry(.016,.08,.01),mxq(0,-.3,.17)],[new THREE.BoxGeometry(.05,.016,.01),mxq(0,-.28,.17)]);return mergePN(L)}),gold,r.chest);
   add(gc('bdBook',()=>mergePN([[new THREE.BoxGeometry(.16,.2,.06),mxq(0,0,0)],[new THREE.BoxGeometry(.03,.07,.07),mxq(.07,0,0)]])),gc('dtBookM',()=>M(0x3a1010)),r.spine,-.22,.0,.05)}
  r.dtl.forEach(m=>m.visible=false)}
-function charFinish(r,skip,hero){charRag(r.root);splitTorso(r,skip);charMats(r.root,r);if(!hero)charEyes(r);charDetail(r)}
+function charFinish(r,skip,hero){charRag(r.root);splitTorso(r,skip);charMats(r.root,r);charDetail(r)}
 function splitTorso(r,skip){if(!r||!r.chestP||!r.d)return;const cut=r.d.torso*.55,sp=r.spine;r.root.updateWorldMatrix(true,true);
  const inv=new THREE.Matrix4().copy(sp.matrixWorld).invert(),B=new THREE.Box3(),M_=new THREE.Matrix4();
  for(const c of [...sp.children]){if(c===r.chestP||c===r.thighL||c===r.thighR||(skip&&skip.has(c)))continue;
