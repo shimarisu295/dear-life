@@ -3756,7 +3756,7 @@ function addGauge(v){if(!(v>0&&G.releaseT>0))G.gauge=clamp(G.gauge-v,0,100);
   if(G.rampT<=0&&G.heat>70&&G.state==='play'&&Math.random()<(G.heat-70)/110)startRampage()}}
 /* 暴走：悪魔の力を使いすぎると、しばらく体を奪われる */
 function startRampage(){const D=DEMONS[G.demon];{const rf=$('rampFace');rf.style.color=hex(D.glow);rf.classList.remove('on');void rf.offsetWidth;rf.classList.add('on')}G.rampWarp=1.4;G.slowmo=.5;G.slowK=.15;tone(48,1.2,'sawtooth',.16,30);G.rampT=6;G.rampAtk=0;for(const k in inp.held)delete inp.held[k];for(const k in inp.down)delete inp.down[k];
- if(G.releaseT<=0)startRelease();G.releaseT=Math.max(G.releaseT,6.2);G.heat=100;
+ if(G.releaseT<=0)startRelease(true);G.releaseT=Math.max(G.releaseT,6.2);G.heat=100;
  $('rampTint').style.opacity=1;G.shake=.6;SFX.heavy();burst(P.pos.clone().setY(1.2),0xff3030,30,6,4,.9);
  setTimeout(()=>{if(G.rampT>0){showMsg('暴走 ― '+D.n+'に体を奪われた',2.4);say(G.demon,'ramp')}},250)}
 function endRampage(){G.rampT=0;G.heat=25;$('rampTint').style.opacity=0;P.sta=0;showMsg('体が戻ってきた。息が上がっている',2);if(P.st!=='dead')setSt('stagger')}
@@ -4220,7 +4220,9 @@ const FUELC={ziz:[16,20],gamble:[20,18],time:[25,22],levi:[20,16],legion:[20,18]
 function fuelOk(s){if(G.releaseT>0||G.demon==='none'||(DEV.on&&DEV.noCost))return true;let c=(FUELC[G.demon]||[20,20])[s===2?1:0];if(G.demon==='ziz'&&s===1&&dpOn('ziz'))c=0;if(G.gauge>=c)return true;
  if(!G.fuelMsgT||G.time-G.fuelMsgT>1.2){G.fuelMsgT=G.time;showMsg('悪魔の燃料が足りない。剣で戦えば溜まる',1.3);tone(150,.18,'triangle',.05,110);const w=$('gWrap');if(w){w.classList.remove('need');void w.offsetWidth;w.classList.add('need')}}return false}
 function castDemon(moving){if(dmLocked())return;if(G.demon!=='none'&&!fuelOk(moving))return;if(G.demon==='none'){if(!G.noneMsgT||G.time-G.noneMsgT>3){G.noneMsgT=G.time;showMsg('まだどの悪魔とも契約していない。契約の祭壇を探そう',1.8)}return}TAP[G.demon](moving)}
-function startRelease(){if(dmLocked())return;if(G.demon==='none'){if(!G.noneMsgT||G.time-G.noneMsgT>3){G.noneMsgT=G.time;showMsg('まだどの悪魔とも契約していない',1.4)}return}const D=DEMONS[G.demon];G.releaseT=D.relDur;$('tint').style.opacity=1;transformScene(D);showMsg(D.relMsg,2);G.shake=.4;G.hitstop=.18;burst(P.pos.clone().setY(1),D.col,40,6,5,1);burst(P.pos.clone().setY(.4),D.dark,30,8,2,1);tfFx(G.demon);nameCard(G.demon);if(MUS.on&&AC){MUS.step=0;MUS.next=AC.currentTime+.05}G.relMax=0;G.relDealt=0;later(1.5,()=>{if(G.state==='play')payment()});/* 解放の代償：変身の見せ場が終わってから払う */G.relCam={t:0,dur:1.4};/* 変身の瞬間、カメラが寄って見上げる */{const big=D.scale>=1.8;for(const e of enemies)if(e.st!=='dead'&&!e.sub&&e.type!=='boss'&&!e.zb&&e.st!=='sleep'&&e.pos.distanceTo(P.pos)<11){e.fearT=big?1.8:1.2;if(e.st==='wind'||e.st==='rec'||e.st==='dash')e.st='chase'}}SFX.rel[G.demon]();say(G.demon,'rel');
+function startRelease(forced){if(!forced&&dmLocked())return;if(G.demon==='none'){if(!G.noneMsgT||G.time-G.noneMsgT>3){G.noneMsgT=G.time;showMsg('まだどの悪魔とも契約していない',1.4)}return}
+ /* 解放には燃料が満タン必要（暴走で勝手に解放されるときは要らない）。足りなければ何も起きない */if(!forced&&!(DEV.on&&DEV.noCost)){if(G.gauge<100){showMsg('悪魔の燃料が足りない。満たしてから体を預けろ',1.4);tone(150,.18,'triangle',.05,110);const w=$('gWrap');if(w){w.classList.remove('need');void w.offsetWidth;w.classList.add('need')}return}G.gauge=0}
+ const D=DEMONS[G.demon];G.releaseT=D.relDur;$('tint').style.opacity=1;transformScene(D);showMsg(D.relMsg,2);G.shake=.4;G.hitstop=.18;burst(P.pos.clone().setY(1),D.col,40,6,5,1);burst(P.pos.clone().setY(.4),D.dark,30,8,2,1);tfFx(G.demon);nameCard(G.demon);if(MUS.on&&AC){MUS.step=0;MUS.next=AC.currentTime+.05}G.relMax=0;G.relDealt=0;later(1.5,()=>{if(G.state==='play')payment()});/* 解放の代償：変身の見せ場が終わってから払う */G.relCam={t:0,dur:1.4};/* 変身の瞬間、カメラが寄って見上げる */{const big=D.scale>=1.8;for(const e of enemies)if(e.st!=='dead'&&!e.sub&&e.type!=='boss'&&!e.zb&&e.st!=='sleep'&&e.pos.distanceTo(P.pos)<11){e.fearT=big?1.8:1.2;if(e.st==='wind'||e.st==='rec'||e.st==='dash')e.st='chase'}}SFX.rel[G.demon]();say(G.demon,'rel');
  payment();G.heat=Math.min(140,(G.heat||0)+30);G.chohan=0;if(G.demon==='legion'){lgAdd(10);lgBurst()}
  if(dpOn('gamble')){const ev=Math.random()<.5;G.chohan=ev?2:0;setTimeout(()=>{if(G.state!=='play')return;if(ev){G.releaseT*=2;showMsg('丁 ― 憑依が長く、力が倍になる',2);SFX.parry();burst(P.pos.clone().setY(1.5),0xffd56a,30,5,4,.8)}else{G.releaseT=Math.min(G.releaseT,2);showMsg('半 ― 憑依はすぐ終わり、代償をもう1回払う',2);payment()}},500)}
  G.vs=3;G.relHP=P.hp;G.finT=0;if(G.demon==='time'&&!(DEV.on&&DEV.noCost))G.life=Math.max(1,G.life-90)}
@@ -4790,7 +4792,7 @@ function setPaused(){G.paused=$('pact').classList.contains('on')||$('deal').clas
 function showPact(f){const el=$('pact');if(!f){el.classList.remove('on');setPaused();return}
  const D=DEMONS[f.demon],C_=DEMONS[G.demon];
  $('pactName').textContent=D.n;$('pactName').style.color=hex(D.glow);el.style.setProperty('--acc',hex(D.glow));$('pactCost').textContent='契約の祭壇　代償：'+D.costN;
- $('pactTxt').textContent=G.demon==='none'?'「'+D.n+'」と契約しますか？　契約すると悪魔の技が使えるようになる。悪魔の技には、剣で戦って溜めた燃料を使う。かわりに、解放と奥義のたびに代償を払う。':'今の「'+C_.n+'」との契約を解いて、乗り換えますか？　乗り換えると悪魔の燃料は0に戻る。「'+C_.n+'」とは、この旅のあいだ二度と契約できない。';
+ $('pactTxt').textContent=G.demon==='none'?'「'+D.n+'」と契約しますか？　契約すると悪魔の技が使えるようになる。悪魔の技には、剣で戦って溜めた燃料を使う。解放は燃料が満ちたときだけできる。かわりに、解放と奥義のたびに代償を払う。':'今の「'+C_.n+'」との契約を解いて、乗り換えますか？　乗り換えると悪魔の燃料は0に戻る。「'+C_.n+'」とは、この旅のあいだ二度と契約できない。';
  $('pactNo').textContent=LEAVE;$('pactDesc').textContent=D.desc;setPreview(f.demon);const pvv=$('pactVoice');pvv.textContent='「'+VOICE[f.demon].pact+'」';pvv.style.color=hex(D.glow);babble(f.demon,8);el.classList.remove('seal');$('pactGlow').style.opacity=0;$('pactYes').textContent=isTouch?'契約する':'契約する（F）';el.classList.add('on');setPaused()}
 function acceptPact(){const f=G.pactF;if(!f||pv.anim)return;pv.anim={t:0,f};$('pact').classList.add('seal');SFX.seal();setTimeout(()=>babble(f.demon,6),300);
  $('pactGlow').style.background='radial-gradient(circle at 68% 48%,'+hex(DEMONS[f.demon].glow)+' 0%,'+hex(DEMONS[f.demon].col)+'aa 30%,transparent 70%)'}
@@ -5789,7 +5791,7 @@ function buildDev(){const body=$('devBody');body.innerHTML='';
  for(const k of Object.keys(SKILLS))btn(SKILLS[k].n,()=>{if(knows(k)){G.learned[k]=false;showMsg('（開発）'+SKILLS[k].n+'を忘れた',1.2)}else{G.learned[k]=true;if(G.lost)delete G.lost[k];showMsg('（開発）'+SKILLS[k].n+'を覚えた ― '+SKILLS[k].d,1.8)}renderSkills()},'s_'+k);
  btn('すべて覚える',()=>{for(const k of Object.keys(SKILLS)){G.learned[k]=true;if(G.lost)delete G.lost[k]}renderSkills();showMsg('（開発）人間の技をすべて覚えた',1.4)});
  head('試す');
- btn('解放する',()=>{if(G.state==='play'&&G.releaseT<=0&&P.st!=='dead')startRelease()});
+ btn('解放する',()=>{if(G.state==='play'&&G.releaseT<=0&&P.st!=='dead')startRelease(true)});
  btn('解放を止める',()=>{if(G.releaseT>0)endRelease()});
  btn('ゲージを満タンにする',()=>{G.gauge=99});
  btn('近くの敵を倒す',()=>{for(const e of enemiesNear(14))hitEnemy(e,9999,{quiet:true})});
