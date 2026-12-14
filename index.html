@@ -719,6 +719,73 @@ function splitGeo(g,mat,cut){const key=g.uuid+'|'+mat.elements.map(v=>v.toFixed(
 const WPN_SC={boss:1.2,exec:1.2,exorcist:1.25,_:1.35};
 function weaponScale(r,type){if(!r||!r.handR||type==='xbow')return;const k=WPN_SC[type]||WPN_SC._;
  /* 左手は弓や鉤だけ。盾は大きくしない */const L=(EBASE[type]||type)==='archer'||type==='exec';for(const h of L?[r.handR,r.handL]:[r.handR])for(const c of h.children)if(c.isGroup&&c!==r.shield)c.scale.multiplyScalar(k)}
+/* ================= キャラの質感・細部（全キャラを組み立てた後にまとめて掛ける） ================= */
+/* 5 小さな手描き風の模様：64pxを使い回す。白に近い濃淡なので、元の色に掛け合わせても色は変わらない */
+const CTX={};
+function charTex(kind){if(CTX[kind])return CTX[kind];const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');let sd=kind.length*977;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647};
+ x.fillStyle='#fff';x.fillRect(0,0,64,64);
+ if(kind==='weave'){for(let i=0;i<64;i+=4)for(let j=0;j<64;j+=4){const o=((i+j)/4)%2;x.fillStyle=`rgba(0,0,0,${o?.16:.05})`;x.fillRect(i,j,o?4:2,o?2:4)}for(let k=0;k<40;k++){x.fillStyle=`rgba(0,0,0,${rnd()*.08})`;x.fillRect(rnd()*64,rnd()*64,rnd()*10,1)}}
+ else if(kind==='mail'){x.strokeStyle='rgba(0,0,0,.35)';x.lineWidth=1.2;for(let j=0;j<9;j++)for(let i=0;i<9;i++){x.beginPath();x.arc(i*8+(j%2)*4,j*8,3.6,0,Math.PI*2);x.stroke()}}
+ else if(kind==='grain'){for(let j=0;j<64;j++){x.fillStyle=`rgba(40,20,0,${.04+rnd()*.12})`;x.fillRect(0,j,64,1)}for(let k=0;k<14;k++){x.strokeStyle=`rgba(30,15,0,${.12+rnd()*.15})`;x.beginPath();const y=rnd()*64;x.moveTo(0,y);x.bezierCurveTo(20,y+rnd()*6-3,44,y+rnd()*6-3,64,y);x.stroke()}}
+ else {/* scuff：錆・擦り傷・まだら */for(let k=0;k<70;k++){const r=1+rnd()*5;x.fillStyle=kind==='scuff'?`rgba(${90+rnd()*60|0},${40+rnd()*30|0},10,${rnd()*.18})`:`rgba(0,0,0,${rnd()*.12})`;x.beginPath();x.arc(rnd()*64,rnd()*64,r,0,7);x.fill()}
+  x.strokeStyle='rgba(255,255,255,.25)';for(let k=0;k<10;k++){x.beginPath();const a=rnd()*64,b=rnd()*64;x.moveTo(a,b);x.lineTo(a+rnd()*14-7,b+rnd()*14-7);x.stroke()}}
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;t.repeat.set(kind==='weave'||kind==='mail'?3:2,kind==='weave'||kind==='mail'?3:2);t.anisotropy=2;return CTX[kind]=t}
+/* 3 金属の映り込み：ダンジョンの暗い色（上は松明の橙、下は石の黒）から小さな環境マップを1回だけ作る */
+let CHAR_ENV=null;
+function charEnv(){if(CHAR_ENV)return CHAR_ENV;const S=new THREE.Scene(),g=new THREE.SphereGeometry(10,16,8),cols=[],P=g.attributes.position;
+ for(let i=0;i<P.count;i++){const y=P.getY(i)/10,a=Math.atan2(P.getZ(i),P.getX(i));const t=Math.max(0,Math.sin(a*3))*Math.max(0,y);const c=new THREE.Color(0x141416).lerp(new THREE.Color(0x9a958c),clamp(y*.7+.35,0,1)).lerp(new THREE.Color(0xffc080),t*t*.6);cols.push(c.r,c.g,c.b)}
+ g.setAttribute('color',new THREE.Float32BufferAttribute(cols,3));S.add(new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide})));
+ const pm=new THREE.PMREMGenerator(renderer);CHAR_ENV=pm.fromScene(S,0.02).texture;pm.dispose();return CHAR_ENV}
+const LIMB_N=new Set(['armL','armR','foreL','foreR','thighL','thighR','shinL','shinR']);
+/* 1・3・5：材質ごとに、陰影（角ばる／滑らか）・つや・映り込み・模様を決める */
+function charMats(root,r){const onLimb=new Map(),limbG=new Set();if(r)for(const n of LIMB_N)if(r[n])limbG.add(r[n]);
+ root.traverse(o=>{if(!o.isMesh||!o.material||Array.isArray(o.material))return;const m=o.material;if(!m.isMeshStandardMaterial)return;if(!onLimb.has(m))onLimb.set(m,false);if(limbG.has(o.parent))onLimb.set(m,true)});
+ for(const [m,limb] of onLimb){if(m.userData.cq)continue;m.userData.cq=1;const hsl={};m.color.getHSL(hsl);const hasMap=!!m.map||m.vertexColors;let cl;
+  if(m.metalness>=.3)cl=limb?'mail':'plate';else if(m.emissiveIntensity>.3&&m.emissive&&m.emissive.getHex())cl='glow';else if(hsl.l>.5&&hsl.s<.35)cl='bone';else if((hsl.h>.02&&hsl.h<.11&&hsl.s>.14&&hsl.l>.33)||(hsl.h>.18&&hsl.h<.45&&hsl.s>.06&&hsl.s<.4&&hsl.l>.25))cl='skin';else if(hsl.h<.14&&hsl.s>.18&&hsl.l<.3)cl='leather';else cl='cloth';
+  m.userData.cl=cl;
+  if(cl==='plate'||cl==='mail'){m.flatShading=true;m.metalness=Math.max(m.metalness,.62);m.roughness=cl==='mail'?.5:.34;m.envMap=charEnv();m.envMapIntensity=1.3;m.color.offsetHSL(0,-.05,.1);if(!hasMap)m.map=charTex(cl==='mail'?'mail':'scuff')}
+  else if(cl==='bone'){m.flatShading=false;m.roughness=.5;m.envMap=charEnv();m.envMapIntensity=.5;if(!hasMap)m.map=charTex('spot')}
+  else if(cl==='skin'){m.flatShading=false;m.roughness=.72;if(!hasMap)m.map=charTex('spot')}
+  else if(cl==='leather'){m.flatShading=false;m.roughness=.58;m.envMap=charEnv();m.envMapIntensity=.35;if(!hasMap)m.map=charTex('grain')}
+  else if(cl==='cloth'){m.flatShading=false;m.roughness=.97;if(!hasMap)m.map=charTex('weave')}
+  m.needsUpdate=true}}
+/* 6 裾をぼろぼろに：布（両面）の回転体は、いちばん下の縁を互い違いに持ち上げて破れ目にする */
+const RAG_C=new Map();
+function charRag(root){root.traverse(o=>{if(!o.isMesh||!o.geometry||o.geometry.type!=='LatheGeometry')return;const m=o.material;if(!m||m.side!==THREE.DoubleSide||(m.metalness||0)>=.3)return;
+ const g0=o.geometry;let g=RAG_C.get(g0);if(!g){g=g0.clone();const P=g.attributes.position;let lo=1e9,hi=-1e9;for(let i=0;i<P.count;i++){lo=Math.min(lo,P.getY(i));hi=Math.max(hi,P.getY(i))}
+  const h=hi-lo,amp=Math.min(.12,h*.14);if(h<.15){RAG_C.set(g0,g0);return}
+  for(let i=0;i<P.count;i++){if(P.getY(i)>lo+1e-3)continue;const a=Math.atan2(P.getZ(i),P.getX(i)),k=Math.round((a+Math.PI)/(Math.PI*2)*36);const tooth=(k%2?1:0)*amp*(.55+.45*Math.abs(Math.sin(k*12.9898)))+Math.abs(Math.sin(k*78.233))*amp*.25;P.setY(i,lo+tooth)}
+  P.needsUpdate=true;g.computeVertexNormals();RAG_C.set(g0,g)}o.geometry=g})}
+/* 8 目の光：頭の小さな光る目の間に、にじむ光を1枚置く（暗がりでも敵の目が見える） */
+let EYE_T=null;
+function eyeTex(){if(EYE_T)return EYE_T;const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),gr=x.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.25,'rgba(255,255,255,.5)');gr.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=gr;x.fillRect(0,0,64,64);return EYE_T=new THREE.CanvasTexture(c)}
+function charEyes(r){if(!r||!r.head)return;const E=[];r.head.traverse(o=>{if(o.isMesh&&o.material&&o.material.isMeshBasicMaterial&&o.geometry&&o.geometry.type==='SphereGeometry'&&o.geometry.parameters.radius<.07){const c=o.material.color;if(c.r+c.g+c.b>.6)E.push(o)}});
+ if(!E.length)return;const pos=new THREE.Vector3();E.forEach(o=>pos.add(o.position));pos.multiplyScalar(1/E.length);const par=E[0].parent;
+ const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:eyeTex(),color:E[0].material.color.clone(),blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,opacity:.75}));
+ const w=Math.max(.16,E.length>1?E[0].position.distanceTo(E[E.length-1].position)*2.6:.16);sp.scale.set(w,w*.45,1);sp.position.copy(pos).add(new THREE.Vector3(0,0,.04));sp.renderOrder=3;par.add(sp);r.eyeGlow=sp}
+/* 7 小物の細部：ベルトの留め金、騎士の胴の板の段差、肩当ての鋲（1つにまとめて描画を増やさない） */
+function charDetail(r){if(!r||!r.spine)return;const gold=gc('dtGold',()=>M(0x9a8452,{metalness:.8,roughness:.35})),iron=gc('dtIron',()=>M(0x2e2e32,{metalness:.7,roughness:.45}));
+ const all=[];r.root.traverse(o=>{if(o.isMesh)all.push(o)});
+ for(const o of all){const g=o.geometry;
+  if(g===GC.heroBelt||g===GC.knBelt||g===GC.exBelt2||g===GC.arBelt){g.computeBoundingBox();const z=g.boundingBox.max.z;
+   part(gc('dtBuckle',()=>mergePN([[new THREE.BoxGeometry(.075,.06,.018),mxq(0,0,0)],[new THREE.BoxGeometry(.012,.05,.02),mxq(0,0,.006)]])),gold,o.parent,o.position.x,o.position.y,o.position.z+z+.006,false)}
+  if(g===GC.knTorso){part(gc('dtLames',()=>mergePN([[ring(.235,.012),mxq(0,.17,0)],[ring(.25,.012),mxq(0,.24,0)],[ring(.262,.012),mxq(0,.31,0)]])),o.material,o.parent,0,0,0,false)}
+  if(g===GC.knPaul2){part(gc('dtRivet',()=>{const L=[];for(let k=0;k<7;k++){const a=k/7*Math.PI*2;L.push([new THREE.SphereGeometry(.014,4,3),mxq(Math.sin(a)*.165,.02,Math.cos(a)*.18)])}return mergePN(L)}),gold,o.parent,0,0,0,false)}}}
+/* 10 ボスだけ、カメラが近いときに細部を出す（遠いときは消して軽くする） */
+function bossDetail(e){const r=e.rig;if(!r||r.dtl||!r.spine)return;r.dtl=[];const type=e.type,gold=gc('dtGold',()=>M(0x9a8452,{metalness:.8,roughness:.35})),iron=gc('dtIron',()=>M(0x2e2e32,{metalness:.7,roughness:.45}));
+ const B=new THREE.Box3();r.root.updateWorldMatrix(true,true);const add=(geo,mat,par,x,y,z)=>{const m=part(geo,mat,par,x||0,y||0,z||0,false);r.dtl.push(m);return m};
+ /* 胴の太さを測って、そこに鋲の列を巻く */
+ let rad=.24;for(const c of r.spine.children)if(c.isMesh&&c.geometry){c.geometry.computeBoundingBox();const bb=c.geometry.boundingBox;rad=Math.max(rad,Math.min(.45,Math.max(bb.max.x,bb.max.z)))}
+ const rivRing=(R,n,y)=>{const L=[];for(let k=0;k<n;k++){const a=k/n*Math.PI*2;L.push([new THREE.SphereGeometry(.018,4,3),mxq(Math.sin(a)*R,y,Math.cos(a)*R*.9)])}return mergePN(L)};
+ add(gc('bdRiv'+type,()=>rivRing(rad*.98,16,.12)),type==='knight'?gc('dtEmber',()=>M(0x3a1a08,{emissive:0xff6a10,emissiveIntensity:1.2})):gold,r.spine);
+ if(type==='boss'){add(gc('bdTrim',()=>mergePN([[ring(.27,.009),mxq(0,.4,0)],[ring(.26,.009),mxq(0,.46,0)],[new THREE.BoxGeometry(.03,.22,.012),mxq(0,.3,.27)],[new THREE.BoxGeometry(.14,.03,.012),mxq(0,.36,.27)]])),gold,r.spine);
+  add(gc('bdChain',()=>{const L=[];for(let k=0;k<9;k++){const t=k/8;L.push([new THREE.TorusGeometry(.022,.006,3,6),mxq(-.18+t*.36,-.2-Math.sin(t*Math.PI)*.08,.24,0,k%2?Math.PI/2:0,0)])}return mergePN(L)}),gold,r.chest)}
+ else if(type==='exec'){add(gc('bdStitch',()=>{const L=[];for(let k=0;k<9;k++){const a=-.9+k*.22;L.push([new THREE.BoxGeometry(.05,.012,.012),mxq(0,.1+Math.cos(a)*.22,Math.sin(a)*.22+.02,a,0,0)])}return mergePN(L)}),gc('dtThread',()=>M(0x5a4a38)),r.head);
+  add(gc('bdHooks',()=>{const L=[];for(let k=0;k<3;k++){const x=-.2+k*.2;L.push([new THREE.TorusGeometry(.04,.009,4,8,Math.PI*1.3),mxq(x,-.04,.33,0,0,Math.PI)]);L.push([new THREE.ConeGeometry(.015,.06,4),mxq(x+.04,-.06,.33,Math.PI,0,0)])}return mergePN(L)}),iron,r.spine)}
+ else if(type==='exorcist'){add(gc('bdRosary',()=>{const L=[];for(let k=0;k<18;k++){const a=k/17*Math.PI;L.push([new THREE.SphereGeometry(.016,4,3),mxq(Math.cos(a)*.14,-.02-Math.sin(a)*.22,.17)])}L.push([new THREE.BoxGeometry(.016,.08,.01),mxq(0,-.3,.17)],[new THREE.BoxGeometry(.05,.016,.01),mxq(0,-.28,.17)]);return mergePN(L)}),gold,r.chest);
+  add(gc('bdBook',()=>mergePN([[new THREE.BoxGeometry(.16,.2,.06),mxq(0,0,0)],[new THREE.BoxGeometry(.03,.07,.07),mxq(.07,0,0)]])),gc('dtBookM',()=>M(0x3a1010)),r.spine,-.22,.0,.05)}
+ r.dtl.forEach(m=>m.visible=false)}
+function charFinish(r,skip,hero){charRag(r.root);splitTorso(r,skip);charMats(r.root,r);if(!hero)charEyes(r);charDetail(r)}
 function splitTorso(r,skip){if(!r||!r.chestP||!r.d)return;const cut=r.d.torso*.55,sp=r.spine;r.root.updateWorldMatrix(true,true);
  const inv=new THREE.Matrix4().copy(sp.matrixWorld).invert(),B=new THREE.Box3(),M_=new THREE.Matrix4();
  for(const c of [...sp.children]){if(c===r.chestP||c===r.thighL||c===r.thighR||(skip&&skip.has(c)))continue;
@@ -1595,7 +1662,7 @@ function buildHero(){
     bh(gc('bhNeedle',()=>{const g=new THREE.ConeGeometry(.06,.14,5);g.translate(0,.2,0);return g}),needle,br)}
    X.bhSeg.push(sg);par=sg});
  }
- splitTorso(r,new Set(dp));scene.add(r.root);return {r,m,eyeM,sword,swBase,runeM,gemM,swX,dp,aura,recolor,df:0,lantern,dm,glow,ringG,gearG,handG,flames,IF,LV,cloakM,human,X};
+ charFinish(r,new Set(dp),true);scene.add(r.root);return {r,m,eyeM,sword,swBase,runeM,gemM,swX,dp,aura,recolor,df:0,lantern,dm,glow,ringG,gearG,handG,flames,IF,LV,cloakM,human,X};
 }
 const HERO=buildHero();
 const wisp=new THREE.Group();
@@ -2152,6 +2219,7 @@ function bossActPose(e,p,tau){const B=e.bm,K=B.k,kneel=e.type==='boss'&&G.phase3
   set(mix(P0,{clavL:[0,-.4,.05],armL:[-1.55,-.15,0],foreL:[-.05-1.2*c,0,0],handL:[-.3*c,0,0],chest:[0,-.4+.15*c,0],spine:[.1,-.15,0],head:[0,.35,0],clavR:[0,-.2,0],armR:[-.4,0,-.35],foreR:[-.7,0,0]},q*f))}}
 function enemyPose(e,dt,speed){
  const r=e.rig,t=EBASE[e.type]||e.type,p={};const kn=t==='knight'||t==='boss'||t==='guard';
+ if((e.zb||e.type==='boss')&&r.spine){if(!r.dtl)bossDetail(e);const nr=camera.position.distanceTo(e.pos)<11;if(r.dtlOn!==nr){r.dtlOn=nr;r.dtl.forEach(m=>m.visible=nr)}}
  if(t==='beast'&&r.v2){/* 四つ足：跳ねるような駆け足（前と後ろが交互に着く）で背骨がしなる。噛む・飛びかかる前は身を沈め、跳んで、着地で踏ん張る */
   const sp=clamp(speed/4.5,0,1.25);r.phase=(r.phase||0)+dt*(speed*2.4+1.2);const ph=r.phase,b=r.body,W=e.type==='wolf',H=W?.62:.66;
   const a=e.atk,st=e.st,wk=st==='wind'&&a?clamp(e.t/a.wind,0,1):0,dk=st==='dash'&&a?clamp(e.t/(a.dur||.5),0,1):0,rk=st==='rec'?clamp(1-e.t/.35,0,1):0,big=a&&a.kind==='charge';
@@ -3589,7 +3657,7 @@ function buildShrineBase(f){const s=f.g;while(s.children.length)s.remove(s.child
  if(f.demon==='legion')s.scale.setScalar(1.25);else s.scale.setScalar(1);
  f.anim=(dt,t)=>{for(const a of A)a(t,dt)}}
 function spawnEnemy(type,x,z,room){
- const d=DEF[type],res_=OWN_MODEL[type]?makeOwnModel(type):makeEnemyModel(EBASE[type]||type);if(EBASE[type]&&!OWN_MODEL[type])decorEnemy(type,res_);enrichEnemy(type,res_);splitTorso(res_.rig);weaponScale(res_.rig,type);const {g,mats,rig}=res_;level.add(g);
+ const d=DEF[type],res_=OWN_MODEL[type]?makeOwnModel(type):makeEnemyModel(EBASE[type]||type);if(EBASE[type]&&!OWN_MODEL[type])decorEnemy(type,res_);enrichEnemy(type,res_);weaponScale(res_.rig,type);charFinish(res_.rig);const {g,mats,rig}=res_;level.add(g);
  const tm=new THREE.MeshBasicMaterial({color:0xb0402e,transparent:true,opacity:0,depthWrite:false});
  const circ=new THREE.Mesh(circGeo,tm);circ.position.y=.07;circ.visible=false;level.add(circ);
  const line=new THREE.Mesh(lineGeo,tm);line.position.y=.07;line.visible=false;level.add(line);
