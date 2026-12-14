@@ -2764,7 +2764,7 @@ function bossPhase(e){if(e.st==='dead')return;e.phase=(e.phase||0)+1;e.phInvT=G.
   full=fin?(G.lost.nemesis?NEM_BLOT:NEMESIS):(e.zb?e.zb.name:'');
  const bar=$('bossBar').parentNode,ts=bar.querySelectorAll('s');if(ts[k])ts[k].classList.add('done');{const w=Math.max(0,e.hp/e.maxHp*100)+'%';$('bossBar').style.width=w;$('bossGhost').style.width=w}
  /* 形態を変える：既存の咆哮（時を止めて寄る・吹き飛ばす・姿が変わる）に、新しい呼び名を重ねる */
- if(fin&&k===0){G.phase2=true;bossFences(2);bossAwaken(e,2);later(3.2,()=>showMsg('光輪が砕けた。格子が落ち、逃げ場が狭まる',2.4));const h=e.g.userData.halo;if(h){h.visible=false;burst(h.getWorldPosition(new V()),0xc9a54a,20,5,3,.8)}}
+ if(fin&&k===0){G.phase2=true;bossFences(2);bossAwaken(e,2);later(3.2,()=>showMsg('光輪が黒く染まった。格子が落ち、逃げ場が狭まる',2.4));const h=e.g.userData.halo;if(h){burst(h.getWorldPosition(new V()),0xc9a54a,20,5,3,.8);h.traverse(o=>{if(o.isMesh){o.material=o.material.clone();o.material.color.setHex(0x0c0a10);if(o.material.emissive){o.material.emissive.setHex(0x3a1050);o.material.emissiveIntensity=.8}}});h.rotation.z=.4}}
  else if(fin&&k===1){G.phase3=true;bossFences(2);bossAwaken(e,3)}
  else if(!fin&&!e.ph2){e.ph2=true;bossAwaken(e,2)}
  else{/* 奈落で増えた区切り：姿はそのまま、咆哮だけ */hideTele(e);e.atk=null;e.freeze=2;e.inv=2;cine(e.pos,5.5,1.8,1.1,.28,true);later(.8,()=>{if(e.st==='dead')return;G.shake=.6;shockRing(e.pos.x,e.pos.z,8,e.zb?e.zb.col:0xfff0c0,.6);burst(e.pos.clone().setY(1.5),e.zb?e.zb.col:0xfff0c0,40,8,5,1);e.cd=Math.max(0,e.cd-.5)})}
@@ -3620,7 +3620,7 @@ function ph2Look(e,stage){const r=e.rig,B=e.zb,t=B?B.type:'boss',sc=e.sc||1;
  let at=0;e.p2fx=dt=>{if(e.st==='dead'){e.p2fx=null;return}const tt=G.time;
   fl.forEach((f,k)=>{if(f.geometry===GC.p2Wing){f.rotation.y=Math.sign(f.scale.x)*(.5+Math.sin(tt*3)*.18)}else if(f.geometry===GC.p2Crown){f.rotation.z=tt*3}else{const q=.8+Math.sin(tt*14+k*2)*.3;f.scale.y=q*(f.userData.s||(f.userData.s=f.scale.x))}});
   at+=dt;if(at>.09){at=0;const a=rand(0,6.3);burst(new V(e.pos.x+Math.sin(a)*.5*sc,rand(.3,1.8)*sc,e.pos.z+Math.cos(a)*.5*sc),aura,1,.6,2.5,.7)}}
- if(B&&stage===2)bossForm2(e,t)}
+ if(B&&stage===2)bossForm2(e,t);if(!B)bossFormFinal(e,stage)}
 /* ---------- はじめの3体の第二形態：体と部屋を大きく変える ---------- */
 function bossRoomMood(col,hcol,inten){const x=cx(bossRoom.ci),z=cz(bossRoom.cj);lightSpots.push({x,z,y:4.5,c:col,i:inten||26});if(G.hemi0==null)G.hemi0=hemi.color.getHex();
  const from=new THREE.Color(hemi.color.getHex()),to=new THREE.Color(hcol);cfx.push({t:0,dur:1.6,up:f=>{hemi.color.copy(from).lerp(to,Math.min(1,f.t/1.6))}})}
@@ -3659,6 +3659,30 @@ function bossForm2(e,t){const r=e.rig,sc0=e.sc||1,x0=cx(bossRoom.ci),z0=cz(bossR
   tick=dt=>{if(Math.random()<dt*10)burst(new V(e.pos.x+rand(-6,6),rand(2,5),e.pos.z+rand(-6,6)),Math.random()<.5?0xff8a3a:0xffc070,1,.4,.6,1.4);
    bt-=dt;if(bt<=0&&R>5.5){bt=6;const n=Math.round(R*2.2);for(let q=0;q<n;q++){const a=q/n*Math.PI*2,x=x0+Math.sin(a)*R,z=z0+Math.cos(a)*R;if(!isWall(ci(x),cj(z)))addFire(x,z,1.1,.4+q*.02,26,12,0)}showMsg('炎の輪が狭まる',1.2);R-=1.7}}}
  if(tick){const prev=e.p2fx;e.p2fx=dt=>{if(prev)prev(dt);if(e.st!=='dead')tick(dt)}}}
+/* ---------- 堕ちた聖騎士 ヴァルデマール：今契約していない悪魔を宿し、その奥義を使う ---------- */
+const valdHeld=()=>Object.keys(DEMONS).filter(k=>k!=='none'&&k!==G.demon);
+const VALD_LINE={ziz:'羽よ、降れ',levi:'呑め、海蛇',behemoth:'砕け、大地',ifrit:'焼き尽くせ',legion:'引きずり込め',time:'止まれ',gamble:'賭けようか'};
+function valdMove(e,id){if(e.st==='dead')return;const D=DEMONS[id],p=e.pos.clone(),a0=Math.atan2(P.pos.x-p.x,P.pos.z-p.z),S=1.6,m=e.dmgMul||1,dm=20*m,pp=P.pos.clone();e.face=a0;bossHold(e,1.6);
+ showMsg(NAME_V()+'「'+VALD_LINE[id]+'」 ― '+D.n+'の奥義「'+FIN[id]+'」',2);tone(70,1,'sawtooth',.08,40);burst(p.clone().setY(2),D.col,24,4,4,.9);
+ const ring=(cx_,cz_,R,n,delay,r)=>{for(let q=0;q<n;q++){const a=q/n*Math.PI*2,x=cx_+Math.sin(a)*R,z=cz_+Math.cos(a)*R;if(!isWall(ci(x),cj(z)))dz('c',x,z,{r,col:D.glow},delay,dm*.8,e)}};
+ if(id==='ziz'){fxZiz(p,a0,S);for(let k=0;k<7;k++){const a=rand(0,6.28),d=k?rand(1,4):0;dz('c',pp.x+Math.sin(a)*d,pp.z+Math.cos(a)*d,{r:1.3,col:D.glow},1+k*.12,dm*.7,e)}}
+ else if(id==='levi'){fxLevi(p,a0,S);dz('r',p.x,p.z,{a:a0,w:3.2,L:10,col:D.glow},2.05,dm*1.2,e)}
+ else if(id==='behemoth'){fxBehe(p,a0,S);[3,5.6,8.2].forEach((R,ri)=>ring(p.x,p.z,R,Math.round(R*1.6),.9+ri*.18,1))}
+ else if(id==='ifrit'){fxIfrit(p,a0,S);const ix=p.x+Math.sin(a0)*3,iz=p.z+Math.cos(a0)*3;dz('c',ix,iz,{r:4.5,col:D.glow},.95,dm*1.1,e,()=>{for(let k=0;k<8;k++){const a=k/8*6.28,x=ix+Math.sin(a)*5,z=iz+Math.cos(a)*5;if(!isWall(ci(x),cj(z)))addFire(x,z,1,0,5,10,0)}})}
+ else if(id==='legion'){fxLegion(p,a0,S,[{pos:pp}]);dz('c',pp.x,pp.z,{r:1.7,col:D.glow,onHit:()=>{G.selfSlow=Math.max(G.selfSlow||0,1.6)}},1.25,dm,e)}
+ else if(id==='time'){fxTime(p,a0,S);dz('c',pp.x,pp.z,{r:4,col:D.glow,onHit:()=>{G.selfSlow=Math.max(G.selfSlow||0,3);showMsg('時が鈍った',1.2)}},1.4,dm*.5,e)}
+ else if(id==='gamble'){const A=1+Math.floor(Math.random()*6),B=1+Math.floor(Math.random()*6);fxGamble(p,a0,S,A,B,A===B);for(const x of [-1.6,1.6]){const wx=p.x+Math.sin(a0)*2.9+Math.cos(a0)*x,wz=p.z+Math.cos(a0)*2.9-Math.sin(a0)*x;dz('c',wx,wz,{r:1.6,col:D.glow},1.2,dm*(A===B?1.6:1),e)}}}
+const NAME_V=()=>G.lost.nemesis?NEM_BLOT:'ヴァルデマール';
+function bossFormFinal(e,stage){const r=e.rig,held=valdHeld(),GL=c=>new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:.75,blending:THREE.AdditiveBlending,depthWrite:false,side:DS});
+ if(stage===2){/* 堕天：光の翼が黒く染まり、鎧のひびから宿した悪魔の色が漏れる */if(e.p2Wings)e.p2Wings.forEach((w,i)=>{w.material.blending=THREE.NormalBlending;w.material.color.setHex(0x0e0a14);w.material.opacity=.92});
+  held.forEach((id,i)=>{const c=new THREE.Mesh(gc('vdCrack',()=>new THREE.BoxGeometry(.025,.22,.02)),GL(DEMONS[id].glow));const a=(i/held.length-.5)*2.2;c.position.set(Math.sin(a)*.3,.05+((i*37)%5)*.07,Math.cos(a)*.27);c.rotation.set(0,a,((i*13)%5-2)*.3);r.chest.add(c)})}
+ if(stage===3){/* 仇：宿した悪魔の影が、背後にすべて立ち上がる */const sh=new THREE.Group();e.g.add(sh);const n=Math.max(1,held.length);
+  held.forEach((id,i)=>{const D=DEMONS[id],a=Math.PI+(i/(n-1||1)-.5)*2.6,g=new THREE.Group();g.position.set(Math.sin(a)*2.6,0,Math.cos(a)*2.6);g.rotation.y=a+Math.PI;sh.add(g);const m=GL(D.col);m.opacity=0;
+   const b=new THREE.Mesh(gc('vdShB2',()=>lathe([[.05,0],[.75,.1],[.6,1.4],[.55,2.4],[.75,2.9],[.3,3.3],[0,3.35]],10)),m);g.add(b);const h=new THREE.Mesh(gc('vdShH2',()=>{const g=new THREE.ConeGeometry(.36,.9,7);g.translate(0,.45,0);return g}),m);h.position.y=3.2;h.rotation.x=-.25;g.add(h);g.userData.bob=i;
+   for(const sd of [-1,1]){const eye=new THREE.Mesh(gc('vdShE',()=>new THREE.SphereGeometry(.06,5,4)),GL(D.glow));eye.position.set(sd*.12,3.45,.26);g.add(eye)}g.userData.m=m;g.scale.setScalar(.01)});
+  cfx.push({t:0,dur:1.5,up:f=>{const k=Math.min(1,f.t/1.5);sh.children.forEach((g,i)=>{const q=clamp(k*1.4-i*.06,0,1);g.scale.setScalar(Math.max(.01,q*1.25));g.userData.m.opacity=.2*q})}});e.vdSh=sh}
+ /* 宿した悪魔の奥義を、第二形態では1つずつ、最後は2つ同時に */let bt=3,ix=0;const prev=e.p2fx;e.p2fx=dt=>{if(prev)prev(dt);if(e.st==='dead'||!held.length)return;if(e.freeze>0||G.cine)return;bt-=dt;if(bt>0)return;bt=stage===3?8:7.5;
+  const pickN=stage===3?Math.min(2,held.length):1;for(let q=0;q<pickN;q++){const id=held[(ix++)%held.length];later(q*.35,()=>valdMove(e,id))}}}
 /* ---------- ボス格の派手な大技 ---------- */
 // 危険範囲：赤橙の印が満ちていき、満ちた瞬間に発動する（弾けない）
 const DZ_C=gc('dzC',()=>{const g=new THREE.CircleGeometry(1,28);g.rotateX(-Math.PI/2);return g}),DZ_R=gc('dzR',()=>{const g=new THREE.PlaneGeometry(1,1);g.rotateX(-Math.PI/2);g.translate(0,0,.5);return g});
