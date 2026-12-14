@@ -715,6 +715,10 @@ function splitGeo(g,mat,cut){const key=g.uuid+'|'+mat.elements.map(v=>v.toFixed(
  for(let t=0;t<n;t++){let y=0;for(let j=0;j<3;j++){v.fromBufferAttribute(P,t*3+j).applyMatrix4(mat);y+=v.y}(y/3<cut?lo:hi).push(t)}
  const mk=L=>{if(!L.length)return null;const o=new THREE.BufferGeometry();for(const nm in q.attributes){const A=q.attributes[nm],k=A.itemSize,arr=new A.array.constructor(L.length*3*k);L.forEach((t,i)=>{for(let j=0;j<3*k;j++)arr[i*3*k+j]=A.array[t*3*k+j]});o.setAttribute(nm,new THREE.BufferAttribute(arr,k))}return o};
  return SPLIT_C[key]=[mk(lo),mk(hi)]}
+/* 武器を見た目だけ大きくする（当たり判定は変えない）。斜め上のカメラから小さく映っても、構えの形が読めるように */
+const WPN_SC={boss:1.2,exec:1.2,exorcist:1.25,_:1.35};
+function weaponScale(r,type){if(!r||!r.handR||type==='xbow')return;const k=WPN_SC[type]||WPN_SC._;
+ /* 左手は弓や鉤だけ。盾は大きくしない */const L=(EBASE[type]||type)==='archer'||type==='exec';for(const h of L?[r.handR,r.handL]:[r.handR])for(const c of h.children)if(c.isGroup&&c!==r.shield)c.scale.multiplyScalar(k)}
 function splitTorso(r,skip){if(!r||!r.chestP||!r.d)return;const cut=r.d.torso*.55,sp=r.spine;r.root.updateWorldMatrix(true,true);
  const inv=new THREE.Matrix4().copy(sp.matrixWorld).invert(),B=new THREE.Box3(),M_=new THREE.Matrix4();
  for(const c of [...sp.children]){if(c===r.chestP||c===r.thighL||c===r.thighR||(skip&&skip.has(c)))continue;
@@ -3585,7 +3589,7 @@ function buildShrineBase(f){const s=f.g;while(s.children.length)s.remove(s.child
  if(f.demon==='legion')s.scale.setScalar(1.25);else s.scale.setScalar(1);
  f.anim=(dt,t)=>{for(const a of A)a(t,dt)}}
 function spawnEnemy(type,x,z,room){
- const d=DEF[type],res_=OWN_MODEL[type]?makeOwnModel(type):makeEnemyModel(EBASE[type]||type);if(EBASE[type]&&!OWN_MODEL[type])decorEnemy(type,res_);enrichEnemy(type,res_);splitTorso(res_.rig);const {g,mats,rig}=res_;level.add(g);
+ const d=DEF[type],res_=OWN_MODEL[type]?makeOwnModel(type):makeEnemyModel(EBASE[type]||type);if(EBASE[type]&&!OWN_MODEL[type])decorEnemy(type,res_);enrichEnemy(type,res_);splitTorso(res_.rig);weaponScale(res_.rig,type);const {g,mats,rig}=res_;level.add(g);
  const tm=new THREE.MeshBasicMaterial({color:0xb0402e,transparent:true,opacity:0,depthWrite:false});
  const circ=new THREE.Mesh(circGeo,tm);circ.position.y=.07;circ.visible=false;level.add(circ);
  const line=new THREE.Mesh(lineGeo,tm);line.position.y=.07;line.visible=false;level.add(line);
