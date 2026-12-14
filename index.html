@@ -690,7 +690,7 @@ function bfs(start){const d=new Int16Array(GW*GH).fill(-1);const q=[start];d[sta
  for(let k=0;k<d.length;k++)if(d[k]<0)d[k]=9999;return d}
 
 /* ---------- 人型の骨組み ---------- */
-const RK=['hips','spine','chest','head','armL','armR','foreL','foreR','handL','handR','thighL','thighR','shinL','shinR'];
+const RK=['hips','spine','chest','head','clavL','clavR','armL','armR','foreL','foreR','handL','handR','thighL','thighR','shinL','shinR'];
 const GC={};const gc=(k,f)=>GC[k]||(GC[k]=f());
 function grp(par,x,y,z){const g=new THREE.Group();g.rotation.order='YXZ';g.position.set(x,y,z);par.add(g);return g}
 function part(geo,mat,par,x,y,z,sh){const m=new THREE.Mesh(geo,mat);m.position.set(x||0,y||0,z||0);m.castShadow=sh!==false;par.add(m);return m}
@@ -698,10 +698,12 @@ const lathe=(pts,seg,ps,pl)=>new THREE.LatheGeometry(pts.map(([r,y])=>new THREE.
 const ttube=(key,pts,r0,r1,ts,rs)=>gc(key,()=>{ts=ts||16;rs=rs||6;const cv=new THREE.CatmullRomCurve3(pts.map(p=>new THREE.Vector3(...p)));const g=new THREE.TubeGeometry(cv,ts,1,rs,false);const P=g.attributes.position,R=rs+1;
  for(let i=0;i<=ts;i++){const c=cv.getPointAt(i/ts),k=r0+(r1-r0)*(i/ts);for(let j=0;j<R;j++){const q=i*R+j;P.setXYZ(q,c.x+(P.getX(q)-c.x)*k,c.y+(P.getY(q)-c.y)*k,c.z+(P.getZ(q)-c.z)*k)}}g.computeVertexNormals();return g});
 const limb=(r1,r2,len,seg)=>{const g=new THREE.CylinderGeometry(r1,r2,len,seg||6);g.translate(0,-len/2,0);return g};
+function setShoulder(r,sw){if(r.clavR){r.clavR.position.x=-sw*.35;r.clavL.position.x=sw*.35;r.armR.position.x=-sw*.65;r.armL.position.x=sw*.65}else{r.armR.position.x=-sw;r.armL.position.x=sw}}
 function skeleton(d){
  const root=new THREE.Group();root.rotation.order='YXZ';const r={root};
  r.hips=grp(root,0,d.thigh+d.shin+.05,0);r.spine=grp(r.hips,0,0,0);r.chest=grp(r.spine,0,d.torso,0);r.head=grp(r.chest,0,d.neck,0);
- r.armR=grp(r.chest,-d.shoulder,-.05,0);r.armL=grp(r.chest,d.shoulder,-.05,0);
+ /* 肩の付け根（鎖骨）：肩をすくめる・前へ出す・後ろへ引く */r.clavR=grp(r.chest,-d.shoulder*.35,-.05,0);r.clavL=grp(r.chest,d.shoulder*.35,-.05,0);
+ r.armR=grp(r.clavR,-d.shoulder*.65,0,0);r.armL=grp(r.clavL,d.shoulder*.65,0,0);
  r.foreR=grp(r.armR,0,-d.up,0);r.foreL=grp(r.armL,0,-d.up,0);r.handR=grp(r.foreR,0,-d.fore,0);r.handL=grp(r.foreL,0,-d.fore,0);
  r.thighR=grp(r.hips,-d.hipW,0,0);r.thighL=grp(r.hips,d.hipW,0,0);r.shinR=grp(r.thighR,0,-d.thigh,0);r.shinL=grp(r.thighL,0,-d.thigh,0);
  r.baseY=r.hips.position.y;r.phase=Math.random()*6;return r}
@@ -709,7 +711,9 @@ function addLimbs(r,d,m,o){const a=o.arm,l=o.leg;
  for(const s of ['L','R']){
   part(gc('up'+d.up+a,()=>limb(a,a*.82,d.up)),m.arm,r['arm'+s]);
   part(gc('fo'+d.fore+a,()=>limb(a*.85,a*.68,d.fore)),m.fore||m.arm,r['fore'+s]);
-  part(gc('el'+a,()=>new THREE.IcosahedronGeometry(a*.95,0)),m.arm,r['fore'+s],0,0,0,false);
+  /* 継ぎ目：肩・ひじ・手首に丸い関節を入れ、深く曲げても割れて見えないようにする */
+  part(gc('shb'+a,()=>new THREE.SphereGeometry(a*1.12,8,6)),m.arm,r['arm'+s],0,-a*.15,0,false);
+  part(gc('el2'+a,()=>new THREE.SphereGeometry(a*.9,8,6)),m.arm,r['fore'+s],0,0,0,false);
   part(gc('hd'+a,()=>new THREE.BoxGeometry(a*1.5,a*1.9,a*1.25)),m.hand||m.skin,r['hand'+s],0,-a*.7,0);
   part(gc('th'+d.thigh+l,()=>limb(l,l*.8,d.thigh)),m.leg,r['thigh'+s]);
   part(gc('sh'+d.shin+l,()=>limb(l*.8,l*.58,d.shin)),m.shin||m.leg,r['shin'+s]);
@@ -1997,7 +2001,7 @@ function addP(p,k,v){const o=p[k]||[0,0,0];p[k]=[o[0]+v[0],o[1]+v[1],o[2]+v[2]]}
 function walkP(p,ph,a,arms){const s=Math.sin(ph),c=Math.cos(ph);
  addP(p,'thighL',[-s*.7*a,0,0]);addP(p,'thighR',[s*.7*a,0,0]);addP(p,'shinL',[Math.max(0,-c)*.95*a,0,0]);addP(p,'shinR',[Math.max(0,c)*.95*a,0,0]);
  if(arms&1)addP(p,'armL',[s*.5*a,0,0]);if(arms&2)addP(p,'armR',[-s*.5*a,0,0])}
-function applyPose(r,p,k){for(const n of RK){const g=r[n];if(!g)continue;const t=p[n]||Z3;g.rotation.x+=(t[0]-g.rotation.x)*k;g.rotation.y+=(t[1]-g.rotation.y)*k;g.rotation.z+=(t[2]-g.rotation.z)*k}}
+function applyPose(r,p,k,lx){const kl=k>=.999?k:1-Math.pow(1-k,lx||.6);for(const n of RK){const g=r[n];if(!g)continue;const t=p[n]||Z3,kk=(n[0]==='f'||n[1]==='a'&&n[0]==='h')?kl:k;g.rotation.x+=(t[0]-g.rotation.x)*kk;g.rotation.y+=(t[1]-g.rotation.y)*kk;g.rotation.z+=(t[2]-g.rotation.z)*kk}}
 /* 両手持ち：左手を武器の柄へ伸ばす二関節IK */
 const _ikS=new THREE.Vector3(),_ikT=new THREE.Vector3(),_ikE=new THREE.Vector3(),_ikH=new THREE.Vector3(),_ikU=new THREE.Vector3(),_ikV=new THREE.Vector3(),_ikD=new THREE.Vector3(),_ikPo=new THREE.Vector3(),
  _ikQ=new THREE.Quaternion(),_ikM=new THREE.Quaternion(),_ikDN=new THREE.Vector3(0,-1,0);
@@ -2034,6 +2038,73 @@ function hitReact(e,p,dt){const h=e.hr;if(!h)return 0;h.t+=dt;const u=h.t/h.dur;
  if(h.k==='twist'){addP(p,'spine',[-.22*env,s*.6*env,s*.12*env]);addP(p,'head',[-.25*env,s*.45*env,0]);addP(p,'armL',[.35*env,0,.45*env]);addP(p,'armR',[.35*env,0,-.45*env]);addP(p,'thighL',[.2*env*s,0,0]);addP(p,'thighR',[-.2*env*s,0,0]);return 0}
  if(h.k==='buckle'){addP(p,'spine',[.5*env,0,0]);addP(p,'head',[.3*env,0,0]);addP(p,'thighL',[-.8*env,0,0]);addP(p,'thighR',[-.5*env,0,0]);addP(p,'shinL',[1.2*env,0,0]);addP(p,'shinR',[.9*env,0,0]);addP(p,'armL',[.2*env,0,.5*env]);addP(p,'armR',[.2*env,0,-.5*env]);return .22*env}
  addP(p,'spine',[-.6*env,0,0]);addP(p,'head',[-.5*env,0,0]);addP(p,'armL',[.5*env,0,.6*env]);addP(p,'armR',[.5*env,0,-.6*env]);addP(p,'thighL',[.25*env,0,0]);addP(p,'shinL',[.3*env,0,0]);return 0}
+/* 攻撃の当たり方で構えを分ける（動きだけで避け方が分かる）
+   slam ：武器を肩に担ぐ → 前に叩きつける。横へ避ける
+   sweep：横に大きく引いて体をひねる → 自分の周りを薙ぐ。後ろへ下がる
+   thrust：ひじを後ろへ引き絞る → まっすぐ突く・突っ込む。横へずれる */
+function ecat(e,a){if(!a||a.sty)return null;if(a.kind==='lance'||a.kind==='charge')return 'thrust';
+ if(a.kind==='circle'&&a.tx===undefined&&!a.pillar&&!a.leap&&!a.rite)return (a.off||0)<a.r*.45?'sweep':'slam';return null}
+function enemyStance(p,c,k,rt,t){/* rt=0：溜め（kで構えに入る）／rt>0：振り抜き後の経過時間 */
+ const st=rt>0,u=st?clamp(1-(rt-.12)/.3,0,1):0;
+ if(c==='slam'){if(!st){p.clavR=[0,-.2*k,-.28*k];p.clavL=[0,.15*k,.2*k];p.armR=[-2.65*k,-.3*k,.1];p.foreR=[-1.65*k,0,0];p.handR=[.5*k,0,0];p.armL=[-1.9*k,.2,.2];p.foreL=[-1.2*k,0,0];p.chest=[-.18*k,0,0];p.spine=[-.18*k,.12*k,0];p.head=[.2*k,0,0];p.thighL=[-.45*k,0,0];p.thighR=[.25*k,0,0];p.shinR=[.3*k,0,0]}
+  else{p.clavR=[0,.35*u,.12*u];p.clavL=[0,-.3*u,-.1*u];p.armR=[-.65,0,-.05];p.foreR=[-.1-.4*(1-u),0,0];p.handR=[-.2*u,0,0];p.armL=[-.4,0,.45];p.foreL=[-.5,0,0];p.chest=[.25*u,0,0];p.spine=[.6*u,0,0];p.head=[-.5*u,0,0];p.thighL=[-.9*u,0,0];p.shinL=[.6*u,0,0];p.thighR=[.5*u,0,0];p.shinR=[.4*u,0,0]}}
+ else if(c==='sweep'){if(!st){p.clavR=[0,-.32*k,-.06*k];p.clavL=[0,-.2*k,0];p.armR=[-1.3*k,-1.3*k,-.25*k];p.foreR=[-.55*k,0,0];p.handR=[.3*k,0,0];p.armL=[-.9*k,.35*k,.55*k];p.foreL=[-.9*k,0,0];p.chest=[.05*k,-.5*k,0];p.spine=[.12*k,-.4*k,0];p.head=[0,.75*k,0];p.thighL=[-.55*k,0,.12*k];p.thighR=[-.2*k,0,-.12*k];p.shinL=[.6*k,0,0];p.shinR=[.5*k,0,0]}
+  else{p.clavR=[0,.3*u,0];p.clavL=[0,.25*u,0];p.armR=[-1.4,1.35*u+.4*(1-u),.25*u];p.foreR=[-.1-.5*(1-u),0,0];p.handR=[-.3*u,0,0];p.armL=[-.3,0,.8*u+.2];p.foreL=[-.3,0,0];p.chest=[0,.45*u,0];p.spine=[.12,.45*u,0];p.head=[0,-.6*u,0];p.thighL=[-.5*u,0,.15*u];p.thighR=[-.25*u,0,-.12*u];p.shinL=[.5*u,0,0];p.shinR=[.4*u,0,0]}}
+ else if(c==='thrust'){if(!st){p.clavR=[0,-.42*k,-.04*k];p.clavL=[0,-.2*k,0];p.armR=[.45*k,.2*k,-.1];p.foreR=[-1.9*k,0,0];p.handR=[-.15*k,0,0];p.armL=[-1.25*k,-.35*k,.3];p.foreL=[-.35*k,0,0];p.chest=[0,-.4*k,0];p.spine=[.2*k,-.2*k,0];p.head=[0,.55*k,0];p.thighL=[-.65*k,0,0];p.shinL=[.4*k,0,0];p.thighR=[.4*k,0,0];p.shinR=[.6*k,0,0]}
+  else{p.clavR=[0,.5*u,0];p.clavL=[0,.25*u,0];p.armR=[-1.6,-.05,0];p.foreR=[-.03-.5*(1-u),0,0];p.handR=[0,0,0];p.armL=[.6*u,0,.45];p.foreL=[-.3,0,0];p.chest=[0,.35*u,0];p.spine=[.4*u,.12*u,0];p.head=[-.25*u,-.45*u,0];p.thighL=[-1*u,0,0];p.shinL=[.5*u,0,0];p.thighR=[.65*u,0,0];p.shinR=[.6*u,0,0]}}}
+/* 関節の癖：敵ごとに肩・ひじの使い方と、腕の遅れ（しなり）を変える
+   hunch=肩の前すくみ, sq=肩を張る, el=ひじの曲げ増し, lag=前腕・手首の遅れ（小さいほど遅れる）, k=全体の追従（小さいほど速い）, amp=肩の付け根の動きの大きさ */
+const JC={_:{hunch:0,sq:0,el:0,lag:.6,k:.0005,amp:1},
+ ghoul:{hunch:.35,sq:0,el:.35,lag:.35,k:.0008,amp:1.4},digger:{hunch:.3,el:.3,lag:.4,k:.0006,amp:1.3},bonepile:{hunch:.25,el:.25,lag:.4,k:.0009,amp:1.2},
+ knight:{sq:.18,el:-.15,lag:.85,k:.0012,amp:.7},shield:{sq:.2,el:-.1,lag:.85,k:.0012,amp:.6},treant:{hunch:.15,el:-.2,lag:.3,k:.003,amp:.8},guard:{sq:.22,el:-.1,lag:.8,k:.0015,amp:.7},bell:{sq:.15,lag:.75,k:.002,amp:.8},
+ archer:{sq:.05,el:.1,lag:.7,k:.0004,amp:1.1},xbow:{sq:.1,lag:.8,k:.0006,amp:.9},
+ nun:{hunch:.2,el:.25,lag:.5,k:.0007,amp:.8},choir:{hunch:.22,el:.3,lag:.45,k:.0008,amp:.7},exorcist:{hunch:.1,el:.2,lag:.4,k:.0006,amp:.9},
+ exec:{hunch:.2,sq:.1,el:.1,lag:.5,k:.0012,amp:1.5},boss:{sq:.12,el:0,lag:.75,k:.00025,amp:1.2}};
+const addR=(p,n,v)=>{const o=p[n]||[0,0,0];p[n]=[o[0]+v[0],o[1]+v[1],o[2]+v[2]]};
+function jointChar(e,p,c){if(e.st==='dead')return;const a=c.amp||1;
+ /* 肩の付け根：腕が頭上に上がると肩もすくみ、前へ振ると肩も前へ出る */
+ for(const sd of ['R','L']){const A=p['arm'+sd]||[0,0,0],sg=sd==='R'?1:-1,up=clamp(-A[0]-1.5,0,1.6)*.16*a,fw=clamp(-A[0],0,1.6)*.05*a;
+  const v=p['clav'+sd]||[0,0,0];p['clav'+sd]=[v[0],v[1]*a+sg*(fw+(c.hunch||0)-(c.sq||0)),v[2]*a-sg*(up+(c.hunch||0)*.4)]}
+ if(c.el){for(const sd of ['R','L']){const F=p['fore'+sd];if(F)p['fore'+sd]=[Math.min(0,F[0]-c.el*(.4+Math.min(1,-F[0]))),F[1],F[2]];else p['fore'+sd]=[-c.el*.5,0,0]}}
+ if(c.hunch)addR(p,'chest',[c.hunch*.5,0,0]);if(c.sq)addR(p,'chest',[-c.sq*.4,0,0])}
+/* ---------- ボスの大技を体で演じる：動きの区切り（振り下ろし・着地・手を突く）とダメージの瞬間を揃える ---------- */
+function bossAct(e,k,hits,dur){e.bm={k,t0:G.time,hits,dur}}
+function beat(H,tau,w){/* 次の当たりへの溜め q（0→1）と、当たった後の振り抜き u（0→1） */let i=0;while(i<H.length-1&&tau>H[i]+.3)i++;const h=H[i];if(h===undefined)return {q:0,u:0,i:0};
+ if(tau<h){const ww=Math.min(w,i>0?h-H[i-1]-.05:w);return {q:clamp(1-(h-tau)/ww,0,1),u:0,i}}return {q:1,u:clamp((tau-h)/.3,0,1),i}}
+function bossActPose(e,p,tau){const B=e.bm,K=B.k,kneel=e.type==='boss'&&G.phase3,L=(n,v)=>{if(!kneel)p[n]=v};const ease=eOut3,P0={};for(const n in p)P0[n]=p[n];
+ const set=o=>{for(const n in o){if(n==='thighL'||n==='thighR'||n==='shinL'||n==='shinR')L(n,o[n]);else p[n]=o[n]}};
+ const mix=(A,Bp,f)=>{const o={};for(const n of new Set([...Object.keys(A),...Object.keys(Bp)])){const a=A[n]||[0,0,0],b=Bp[n]||[0,0,0];o[n]=[0,1,2].map(j=>a[j]+(b[j]-a[j])*f)}return o};
+ if(K==='chain'){/* 鎖を頭上で回し続け、踏み込むたびに上体を叩きつける */const b=beat(B.hits,tau,.3),ang=tau*11,v=b.u>0?Math.sin(b.u*Math.PI):0;
+  set({clavR:[0,-.05,-.3],armR:[-2.75+Math.sin(ang)*.25,Math.cos(ang)*.9,-.15],foreR:[-.5-.3*Math.sin(ang+1),0,0],handR:[.3,0,0],clavL:[0,.2,0],armL:[-.6,0,.6],foreL:[-1,0,0],
+   chest:[.1+.35*v,Math.sin(ang)*.15,0],spine:[.2+.35*v,0,0],head:[-.2-.3*v,0,0],thighL:[-.5-.5*v,0,0],shinL:[.4+.4*v,0,0],thighR:[.35,0,0],shinR:[.5,0,0]})}
+ else if(K==='yank'){/* 天井の鎖を掴み、引き下ろした瞬間に刃が落ちる */const q=ease(clamp(tau/.5,0,1)),y=clamp((tau-.5)/.18,0,1);
+  const up={clavR:[0,-.1,-.35],clavL:[0,.1,.35],armR:[-3.05,0,-.15],armL:[-3.05,0,.15],foreR:[-.25,0,0],foreL:[-.25,0,0],handR:[.2,0,0],chest:[-.25,0,0],spine:[-.2,0,0],head:[.45,0,0]};
+  const dn={clavR:[0,.3,.15],clavL:[0,-.3,-.15],armR:[-.7,0,-.25],armL:[-.7,0,.25],foreR:[-1.3,0,0],foreL:[-1.3,0,0],chest:[.3,0,0],spine:[.55,0,0],head:[-.4,0,0],thighL:[-.9,0,0],thighR:[-.9,0,0],shinL:[1.2,0,0],shinR:[1.2,0,0]};
+  set(y>0?mix(up,dn,eIn3(y)):mix(P0,up,q))}
+ else if(K==='floor'){/* 両手を掲げ、床を突いた瞬間に水柱が走る */const b=beat(B.hits,tau,.45);
+  const up={clavR:[0,-.1,-.3],clavL:[0,.1,.3],armR:[-2.9,0,-.25],armL:[-2.9,0,.25],foreR:[-.4,0,0],foreL:[-.4,0,0],chest:[-.2,0,0],spine:[-.15,0,0],head:[.35,0,0]};
+  const dn={clavR:[0,.3,.1],clavL:[0,-.3,-.1],armR:[-.9,0,-.3],armL:[-.9,0,.3],foreR:[-.15,0,0],foreL:[-.15,0,0],chest:[.35,0,0],spine:[.85,0,0],head:[-.6,0,0],thighL:[-1.3,0,0],thighR:[-.4,0,0],shinL:[1.5,0,0],shinR:[1.6,0,0]};
+  set(b.u>0?mix(dn,up,clamp((b.u-.4)/.6,0,1)*.4):mix(b.i>0?dn:P0,up,ease(b.q)))}
+ else if(K==='bell'){/* 鐘を打つ：波の数だけ腕を振る */const b=beat(B.hits,tau,.4);
+  const back={clavR:[0,-.35,-.2],armR:[-2.5,-.9,-.1],foreR:[-1.4,0,0],handR:[.4,0,0],chest:[0,-.45,0],spine:[0,-.25,0],head:[0,.5,0],armL:[-1,0,.4],foreL:[-.9,0,0]};
+  const hit={clavR:[0,.4,.05],armR:[-1.3,.95,0],foreR:[-.1,0,0],handR:[-.3,0,0],chest:[.15,.4,0],spine:[.15,.3,0],head:[0,-.5,0],armL:[-.3,0,.6],foreL:[-.5,0,0]};
+  set(b.u>0?hit:mix(hit,back,ease(b.q)))}
+ else if(K==='dash'){/* 低く構えて駆け抜け、剣を後ろに引きずる */const b=beat(B.hits,tau,.38);const w={};enemyStance(w,'thrust',ease(b.q),0,'knight');
+  const run={clavR:[0,.4,.05],clavL:[0,.3,0],armR:[.55,-.35,-.35],foreR:[-.2,0,0],handR:[-.4,0,0],armL:[-1.3,-.3,.4],foreL:[-.6,0,0],chest:[.15,0,0],spine:[.6,0,0],head:[-.5,0,0],thighL:[-1.1,0,0],shinL:[.6,0,0],thighR:[.7,0,0],shinR:[.9,0,0]};
+  set(b.u>0?mix(run,w,clamp((b.u-.5)/.5,0,1)*.3):w)}
+ else if(K==='dive'){/* 深く沈む→宙で身を丸めて剣を振りかぶる→叩きつけて着地 */
+  const cr={spine:[.6,0,0],head:[-.3,0,0],armR:[.5,0,-.3],armL:[.5,0,.3],foreR:[-.4,0,0],foreL:[-.4,0,0],thighL:[-1.3,0,0],thighR:[-1.3,0,0],shinL:[1.8,0,0],shinR:[1.8,0,0],clavR:[0,.2,.1],clavL:[0,-.2,-.1]};
+  const air={spine:[-.3,0,0],chest:[-.2,0,0],head:[.3,0,0],clavR:[0,-.15,-.35],clavL:[0,.15,.35],armR:[-3.05,0,-.1],armL:[-3,0,.1],foreR:[-1.2,0,0],foreL:[-1.1,0,0],handR:[.5,0,0],thighL:[-1.4,0,0],thighR:[-.9,0,0],shinL:[1.9,0,0],shinR:[1.6,0,0]};
+  const sl={spine:[.75,0,0],chest:[.3,0,0],head:[-.55,0,0],clavR:[0,.35,.15],clavL:[0,-.3,-.15],armR:[-.75,0,-.05],armL:[-.6,-.4,.15],foreR:[-.05,0,0],foreL:[-.4,0,0],thighL:[-1.2,0,0],thighR:[.3,0,0],shinL:[.9,0,0],shinR:[1.6,0,0]};
+  set(tau<.22?mix(P0,cr,ease(tau/.22)):tau<.85?mix(cr,air,ease(clamp((tau-.22)/.3,0,1))):tau<1.1?mix(air,sl,eIn3((tau-.85)/.25)):sl)}
+ else if(K==='raise'){/* 剣を天に掲げ、見上げる */const q=ease(clamp(tau/.45,0,1))*(1-clamp((tau-(B.dur-.35))/.35,0,1));
+  set(mix(P0,{clavR:[0,-.1,-.35],clavL:[0,.1,.35],armR:[-3.1,0,-.12],armL:[-3,0,.12],foreR:[-.15,0,0],foreL:[-.2,0,0],handR:[.15,0,0],chest:[-.3,0,0],spine:[-.2,0,0],head:[.6,0,0],thighL:[-.25,0,0],thighR:[.2,0,0]},q))}
+ else if(K==='cross'){/* 斬撃1本ごとに実際に振る。振った向き＝光の斬撃の向き */const b=beat(B.hits,tau,.45),sd=(B.sd||[])[b.i]??1;
+  const hiR={clavR:[0,-.25,-.25],armR:[-2.5,-1.05,0],foreR:[-1.3,0,0],handR:[.45,0,0],chest:[0,-.45,0],spine:[-.05,-.3,0],head:[0,.6,0]},loL={clavR:[0,.4,.1],armR:[-.95,1.05,0],foreR:[-.1,0,0],handR:[-.35,0,0],chest:[.25,.45,0],spine:[.35,.35,0],head:[-.3,-.6,0]};
+  const vt={clavR:[0,-.1,-.35],armR:[-3,0,0],foreR:[-1.2,0,0],chest:[-.2,0,0],spine:[-.2,0,0]},vb={clavR:[0,.35,.12],armR:[-.6,0,0],foreR:[-.05,0,0],chest:[.3,0,0],spine:[.6,0,0],head:[-.5,0,0]};
+  const [A,Z]=sd>0?[hiR,loL]:sd<0?[loL,hiR]:[vt,vb];set(b.u>0?Z:mix(Z,A,ease(b.q)));L('thighL',[-.6,0,0]);L('thighR',[.35,0,0]);L('shinR',[.5,0,0])}
+ else if(K==='cast'){/* 左手を主人公へ突き出し、奥義の瞬間に握り潰す */const q=ease(clamp(tau/.4,0,1)),c=clamp((tau-.95)/.12,0,1),f=1-clamp((tau-(B.dur-.3))/.3,0,1);
+  set(mix(P0,{clavL:[0,-.4,.05],armL:[-1.55,-.15,0],foreL:[-.05-1.2*c,0,0],handL:[-.3*c,0,0],chest:[0,-.4+.15*c,0],spine:[.1,-.15,0],head:[0,.35,0],clavR:[0,-.2,0],armR:[-.4,0,-.35],foreR:[-.7,0,0]},q*f))}}
 function enemyPose(e,dt,speed){
  const r=e.rig,t=EBASE[e.type]||e.type,p={};const kn=t==='knight'||t==='boss'||t==='guard';
  if(t==='beast'&&r.v2){/* 四つ足：跳ねるような駆け足（前と後ろが交互に着く）で背骨がしなる。噛む・飛びかかる前は身を沈め、跳んで、着地で踏ん張る */
@@ -2072,11 +2143,10 @@ function enemyPose(e,dt,speed){
   case 'sleep':if(t==='mimic'&&r.lid)r.lid.rotation.x=0;if(t==='ghoul'){p.spine=[.85,0,0];p.head=[-.7,0,0];p.thighL=p.thighR=[-.6,0,0];p.shinL=p.shinR=[1,0,0]}break;
   case 'wind':
    if(a&&a.sty){const S=a.sty;
-    if(S==='side'){p.armR=[-1.5*k,1.3*k,-.5*k];p.foreR=[-.5,0,0];p.armL=[-.9*k,-.3,.6];p.spine=[.15*k,-.8*k,0];p.thighL=[-.45*k,0,0];p.thighR=[.35*k,0,0];p.shinR=[.4*k,0,0]}
-    else if(S==='over'){p.armR=[-3.1*k,.1,-.15];p.foreR=[-.6*k,0,0];p.armL=[-1.5*k,0,.15];p.foreL=[0,0,0];p.spine=[-.4*k,.2*k,0];p.head=[.15*k,0,0];p.thighL=[-.5*k,0,0];p.thighR=[.2*k,0,0]}
-    else if(S==='thrust'){p.armR=[.6*k,.2,-.25];p.foreR=[-1.7*k,0,0];p.armL=[-1.4*k,-.4,.3];p.foreL=[-.2,0,0];p.spine=[.35*k,.6*k,0];p.thighL=[-.8*k,0,0];p.shinL=[.6*k,0,0];p.thighR=[.5*k,0,0];p.shinR=[.7*k,0,0]}
+    if(S==='side'||S==='over'||S==='thrust')enemyStance(p,S==='side'?'sweep':S==='over'?'slam':'thrust',k,0,t);
     else if(S==='spin'){p.armR=[-1.4*k,1.5*k,-.4];p.foreR=[-.3,0,0];p.armL=[-.7*k,.2,1*k];p.spine=[.35*k,1.3*k,0];p.thighL=p.thighR=[-.7*k,0,0];p.shinL=p.shinR=[1*k,0,0]}
     else if(S==='jump'){if(k<.55){const q=k/.55;p.spine=[.7*q,0,0];p.thighL=p.thighR=[-1.2*q,0,0];p.shinL=p.shinR=[1.6*q,0,0];p.armR=[.9*q,0,-.3];p.armL=[.9*q,0,.3]}else{p.spine=[-.35,0,0];p.armR=[-3.1,0,-.2];p.armL=[-3.1,0,.2];p.foreR=p.foreL=[-.4,0,0];p.thighL=[-.9,0,0];p.shinL=[1.4,0,0];p.thighR=[-.3,0,0];p.shinR=[.9,0,0]}}}
+   else if(ecat(e,a)&&t!=='ghoul'){enemyStance(p,ecat(e,a),k,0,t)}
    else if(t==='nun'){p.armL=[-1.6-.8*k,0,.3];p.armR=[-1.6-.8*k,0,-.3];p.foreL=p.foreR=[-.2,0,0];p.spine=[.4*k,0,0]}
    else if(a.kind==='lance'){p.armR=[-1.3,0,0];p.foreR=[-.1,0,0];p.armL=[-1.2,.4,0];p.foreL=[-.5,0,0];p.spine=[-.2+.5*k,0,0]}
    else if(t==='ghoul'){p.armL=[-2.7*k,0,.35];p.armR=[-2.7*k,0,-.35];p.foreL=p.foreR=[-.4,0,0];p.spine=[.5-.4*k,0,0]}
@@ -2092,13 +2162,12 @@ function enemyPose(e,dt,speed){
    else{p.armR=[-2.8*k,-.2,0];p.foreR=[-.3,0,0];p.spine=[-.15*k,.3*k,0]}
    break;
   case 'rec':if(a&&a.sty&&e.t<.45){const S=a.sty;
-    if(S==='side'){p.armR=[-1.4,-1.4,.3];p.foreR=[-.15,0,0];p.armL=[-.4,0,.6];p.spine=[.15,.9,0];p.thighL=[-.6,0,0];p.thighR=[.4,0,0]}
-    else if(S==='over'){p.armR=[-.5,0,-.05];p.foreR=[-.1,0,0];p.armL=[-.3,0,.5];p.spine=[.65,0,0];p.head=[-.35,0,0];p.thighL=[-.9,0,0];p.shinL=[.7,0,0];p.thighR=[.5,0,0]}
-    else if(S==='thrust'){p.armR=[-1.6,-.1,0];p.foreR=[0,0,0];p.armL=[-.2,0,.7];p.spine=[.3,-.4,0];p.thighL=[-1,0,0];p.shinL=[.5,0,0];p.thighR=[.6,0,0]}
+    if(S==='side'||S==='over'||S==='thrust')enemyStance(p,S==='side'?'sweep':S==='over'?'slam':'thrust',1,e.t,t);
     else if(S==='spin'){p.armR=[-1.5,-.2,-1];p.foreR=[0,0,0];p.armL=[-1.2,0,1];p.spine=[.2,0,0];p.thighL=p.thighR=[-.5,0,0];p.shinL=p.shinR=[.7,0,0]}
     else if(S==='jump'){p.spine=[.7,0,0];p.head=[-.4,0,0];p.thighL=p.thighR=[-1.1,0,0];p.shinL=p.shinR=[1.5,0,0];p.armR=[-.9,0,-.2];p.armL=[-.9,0,.2];p.foreR=p.foreL=[-.2,0,0]}}
+   else if(e.t<.38&&a&&ecat(e,a)&&t!=='ghoul'){enemyStance(p,ecat(e,a),1,e.t,t)}
    else if(e.t<.3){if(t==='ghoul'){p.armL=[-.7,0,.1];p.armR=[-.7,0,-.1];p.spine=[.85,0,0]}else if(kn){p.armR=[-.5,.2,0];p.foreR=[-.2,0,0];p.spine=[.35,-.2,0];if(t==='boss')p.armL=[-.5,0,.2]}}break;
-  case 'dash':p.spine=[.5,0,0];p.armR=[-1.5,0,0];p.foreR=[0,0,0];break;
+  case 'dash':p.spine=[.5,0,0];p.chest=[.1,.15,0];p.head=[-.45,0,0];p.clavR=[0,.45,.05];p.clavL=[0,.25,0];p.armR=[-1.5,-.05,0];p.foreR=[-.05,0,0];p.armL=[.5,0,.35];p.foreL=[-.4,0,0];break;
   case 'stagger':if(e.parried&&e.t<.75){/* 弾かれた：武器ごと腕が大きく跳ね上がる */const q=e.t<.08?e.t/.08:1-Math.max(0,(e.t-.3)/.45)*.6;p.armR=[-2.9*q,0,-.55*q];p.foreR=[-.5*q,0,0];p.handR=[.6*q,0,0];p.armL=[-.6*q,0,.9*q];p.spine=[-.55*q,.25*q,0];p.head=[-.45*q,0,0];p.thighL=[.35*q,0,0];p.thighR=[-.25*q,0,0];p.shinR=[.4*q,0,0]}else{p.spine=[-.45,0,0];p.head=[-.3,0,0];p.armL=[-.3,0,.7];p.armR=[-.3,0,-.7]}break;
   case 'dead':p.spine=[.3,0,0];p.armL=[-.2,0,.6];p.armR=[-.2,0,-.6];if(e.dstyle==='armor'||e.dstyle==='fall'){p.thighL=p.thighR=[-1.45,0,0];p.shinL=p.shinR=[2.1,0,0];p.spine=[e.dstyle==='armor'?.45:.2,0,0];p.head=[.4,0,0];p.armL=[.2,0,.3];p.armR=[.2,0,-.3]}break;
  }
@@ -2107,16 +2176,18 @@ function enemyPose(e,dt,speed){
  const wa=clamp(speed/3,0,1.1);r.phase+=dt*speed*2.6;
  if(wa>.05&&e.st!=='dead')walkP(p,r.phase,wa,t==='ghoul'?0:(e.st==='chase'?(t==='archer'?3:2):0));
  r.hips.position.y=r.baseY-(e.st==='sleep'&&t==='ghoul'?.25:0)+Math.abs(Math.sin(r.phase))*.035*wa;
- let two=false;if(r.grip){const A=e.atk;two=!!(A&&((e.st==='wind'&&(A.r>3||A.leap||A.sty==='over'||(A.sty==='jump'&&e.t/A.wind>.55)))||(e.st==='rec'&&e.t<.45&&(A.r>3||A.leap||A.sty==='over'||A.sty==='jump'))));
+ let two=false;if(r.grip){const A=e.atk;two=!!(A&&((e.st==='wind'&&(A.r>3||A.leap||A.sty==='over'||ecat(e,A)==='slam'||(A.sty==='jump'&&e.t/A.wind>.55)))||(e.st==='rec'&&e.t<.45&&(A.r>3||A.leap||A.sty==='over'||ecat(e,A)==='slam'||A.sty==='jump'))));
   /* 両手で握るときは、右腕を体の中心へ寄せて柄を胸の前・頭上に持ってくる */
   if(two&&p.armR)p.armR=[p.armR[0],p.armR[1],p.armR[2]+(r.gripPull||.38)]}
  /* 盾持ちは大技でも盾を前に構えたまま、片手で振りかぶる */
- if(t==='knight'&&!r.grip&&p.armL&&p.armL[0]<-1.8){p.armL=[-1.15,-.4,.1];p.foreL=[-.6,0,0]}
+ if(t==='knight'&&!r.grip&&p.armL&&(p.armL[0]<-1.8||((e.st==='wind'||e.st==='rec')&&ecat(e,e.atk)))){p.armL=[-1.15,-.4,.1];p.foreL=[-.6,0,0];p.clavL=[0,-.1,0]}
  if(e.broken&&e.st==='stagger'){/* 体勢を崩して片膝をつく */const q=Math.min(1,e.t/.25);p.spine=[.55*q,0,0];p.head=[.4*q,0,0];p.thighL=[-1.45*q,0,0];p.shinL=[1.55*q,0,0];p.thighR=[.25*q,0,0];p.shinR=[1.9*q,0,0];p.armL=[-.2,0,.35];p.armR=[-.35*q,0,-.3];p.foreR=[-.3,0,0];r.hips.position.y-=.42*q*(e.sc||1)}
  else if(e.type==='boss'&&G.phase3&&e.st!=='dead'){/* 仇の最後のあがき：片膝をついたまま剣を振る */const q=Math.min(1,(G.time-(e.kneelT||(e.kneelT=G.time)))/.6);p.thighL=[-1.45*q,0,0];p.shinL=[1.55*q,0,0];p.thighR=[.25*q,0,0];p.shinR=[1.9*q,0,0];p.spine=[(p.spine?p.spine[0]:0)+.12*q,p.spine?p.spine[1]:0,p.spine?p.spine[2]:0];r.hips.position.y-=.42*q*(e.sc||1)}
  const hrc=hitReact(e,p,dt);if(hrc)r.hips.position.y-=hrc*(e.sc||1);
  if(e.noShield&&e.st!=='dead'){p.armL=[-.25,0,.3];p.foreL=[-.35,0,0];p.handL=[0,0,0]}/* 盾を失った腕は下ろす */
- applyPose(r,p,e.hr||(e.st==='stagger'&&e.parried&&e.t<.12)?1-Math.pow(2e-6,dt):1-Math.pow(.0005,dt));
+ if(e.bm&&e.st!=='dead'){const tau=G.time-e.bm.t0;if(tau<e.bm.dur&&e.st!=='stagger')bossActPose(e,p,tau);else if(tau>=e.bm.dur)e.bm=null}
+ const jc=JC[e.type]||JC[t]||JC._;jointChar(e,p,jc);
+ applyPose(r,p,e.hr||(e.st==='stagger'&&e.parried&&e.t<.12)?1-Math.pow(2e-6,dt):1-Math.pow(jc.k||.0005,dt),jc.lag);
  if(r.grip){e.ikW=clamp((e.ikW||0)+(two?dt*10:-dt*6),0,1);gripIK(r,r.grip,e.ikW*e.ikW*(3-2*e.ikW),[.8,-.4,.3])}
  enemyTrail(e,dt);
 }
@@ -3698,7 +3769,7 @@ function bossForm2(e,t){const r=e.rig,sc0=e.sc||1,x0=cx(bossRoom.ci),z0=cz(bossR
 /* ---------- 堕ちた聖騎士 ヴァルデマール：今契約していない悪魔を宿し、その奥義を使う ---------- */
 const valdHeld=()=>Object.keys(DEMONS).filter(k=>k!=='none'&&k!==G.demon);
 const VALD_LINE={ziz:'羽よ、降れ',levi:'呑め、海蛇',behemoth:'砕け、大地',ifrit:'焼き尽くせ',legion:'引きずり込め',time:'止まれ',gamble:'賭けようか'};
-function valdMove(e,id){if(e.st==='dead')return;const D=DEMONS[id],p=e.pos.clone(),a0=Math.atan2(P.pos.x-p.x,P.pos.z-p.z),S=1.6,m=e.dmgMul||1,dm=20*m,pp=P.pos.clone();e.face=a0;bossHold(e,1.6);
+function valdMove(e,id){if(e.st==='dead')return;const D=DEMONS[id],p=e.pos.clone(),a0=Math.atan2(P.pos.x-p.x,P.pos.z-p.z),S=1.6,m=e.dmgMul||1,dm=20*m,pp=P.pos.clone();e.face=a0;bossHold(e,1.6);bossAct(e,'cast',[.95],1.7);
  showMsg(NAME_V()+'「'+VALD_LINE[id]+'」 ― '+D.n+'の奥義「'+FIN[id]+'」',2);tone(70,1,'sawtooth',.08,40);burst(p.clone().setY(2),D.col,24,4,4,.9);
  const ring=(cx_,cz_,R,n,delay,r)=>{for(let q=0;q<n;q++){const a=q/n*Math.PI*2,x=cx_+Math.sin(a)*R,z=cz_+Math.cos(a)*R;if(!isWall(ci(x),cj(z)))dz('c',x,z,{r,col:D.glow},delay,dm*.8,e)}};
  if(id==='ziz'){fxZiz(p,a0,S);for(let k=0;k<7;k++){const a=rand(0,6.28),d=k?rand(1,4):0;dz('c',pp.x+Math.sin(a)*d,pp.z+Math.cos(a)*d,{r:1.3,col:D.glow},1+k*.12,dm*.7,e)}}
@@ -3741,33 +3812,34 @@ function pillarFx(x,z,col,h){const m=new THREE.Mesh(pillarGeo,new THREE.MeshBasi
 const BOSS_MOVES={
  summon:[// 墓守の大処刑人
   e=>{bigName('処刑の鎖旋風','#ff8a5a');bossHold(e,2.4);bossGlow(e,0xff3a10,2.2);tone(70,2.2,'sawtooth',.08,40);// 鎖を振り回しながら3回、こちらへ踏み込む
-   const pw=e.ph2,N=pw?4:3,cw={hit:false};/* 一度当たったら、残りの踏み込みは当たらない */if(pw)bossHold(e,3.2);for(let k=0;k<N;k++)later(.55+k*(pw?.62:.72),()=>{if(e.st==='dead'||e.broken)return;const a=Math.atan2(P.pos.x-e.pos.x,P.pos.z-e.pos.z);e.face=a;const tx=e.pos.x+Math.sin(a)*2.6,tz=e.pos.z+Math.cos(a)*2.6;if(!isWall(ci(tx),cj(tz))){e.pos.x=tx;e.pos.z=tz}
+   const pw=e.ph2,N=pw?4:3,cw={hit:false};bossAct(e,'chain',Array.from({length:N},(_,k)=>.55+k*(pw?.62:.72)+(pw?.45:.55)),.55+N*(pw?.62:.72)+.7);/* 一度当たったら、残りの踏み込みは当たらない */if(pw)bossHold(e,3.2);for(let k=0;k<N;k++)later(.55+k*(pw?.62:.72),()=>{if(e.st==='dead'||e.broken)return;const a=Math.atan2(P.pos.x-e.pos.x,P.pos.z-e.pos.z);e.face=a;const tx=e.pos.x+Math.sin(a)*2.6,tz=e.pos.z+Math.cos(a)*2.6;if(!isWall(ci(tx),cj(tz))){e.pos.x=tx;e.pos.z=tz}
     dz('c',e.pos.x,e.pos.z,{r:3.3,col:0xff4a1a,skip:()=>cw.hit,onHit:()=>{cw.hit=true}},pw?.45:.55,18*e.dmgMul,e,()=>{shockRing(e.pos.x,e.pos.z,4.2,0xffb070,.4);burst(e.pos.clone().setY(1),0xd8cfb4,24,7,2,.5);G.shake=Math.max(G.shake,.4);SFX.heavy()})})},
-  e=>{bigName(e.ph2?'断頭台・三列':'断頭台','#ff8a5a');bossHold(e,2.6);bossGlow(e,0xff3a10,1.2);const a0=Math.atan2(P.pos.x-e.pos.x,P.pos.z-e.pos.z);// 天井から巨大な刃が一列に落ちる。第二形態では三列
+  e=>{bigName(e.ph2?'断頭台・三列':'断頭台','#ff8a5a');bossAct(e,'yank',[.68],2.3);bossHold(e,2.6);bossGlow(e,0xff3a10,1.2);const a0=Math.atan2(P.pos.x-e.pos.x,P.pos.z-e.pos.z);// 天井から巨大な刃が一列に落ちる。第二形態では三列
    for(const da of e.ph2?[-.45,0,.45]:[0])for(let k=0;k<6;k++){const a=a0+da;const d=2+k*2.2,x=e.pos.x+Math.sin(a)*d,z=e.pos.z+Math.cos(a)*d;if(isWall(ci(x),cj(z)))break;
     later(k*.16,()=>dz('r',x-Math.cos(a)*1.6,z+Math.sin(a)*1.6,{a:a+Math.PI/2,L:3.2,w:1.1,col:0xff3a1a},.7,26*e.dmgMul,e,()=>{bladeDrop(x,z,a);G.shake=Math.max(G.shake,.35)}))}}],
  pillar:[// 水底の異端審問官
-  e=>{bigName('聖水の十字','#bfe8ff');bossHold(e,2.4);bossGlow(e,0x4ab8ff,2);tone(400,1.6,'sine',.06,900);// 十字に水柱が走る。二度目は斜め十字
+  e=>{bigName('聖水の十字','#bfe8ff');{const H=(e.ph2?[0,.7,1.4,2.1]:[0,.9]).map(d=>d+.6);bossAct(e,'floor',H,H[H.length-1]+.7)}bossHold(e,2.4);bossGlow(e,0x4ab8ff,2);tone(400,1.6,'sine',.06,900);// 十字に水柱が走る。二度目は斜め十字
    for(const [rot,dl] of e.ph2?[[0,0],[Math.PI/4,.7],[Math.PI/8,1.4],[Math.PI*3/8,2.1]]:[[0,0],[Math.PI/4,.9]])for(let q=0;q<4;q++){const a=rot+q*Math.PI/2;for(let k=1;k<=6;k++){const x=e.pos.x+Math.sin(a)*k*1.7,z=e.pos.z+Math.cos(a)*k*1.7;if(isWall(ci(x),cj(z)))break;
      later(dl+k*.07,()=>dz('c',x,z,{r:1.05,col:0x4ab8ff},.55,18*e.dmgMul,e,()=>{pillarFx(x,z,0x9fe8ff,1.3);burst(new V(x,.5,z),0xbfe8ff,8,2,6,.6)}))}}
    later(.6,()=>noise(1.4,.25,900,1,'lowpass'))},
   e=>{bigName('審問の鐘','#bfe8ff');bossHold(e,3);bossGlow(e,0xbfe8ff,2.8);// 3重の輪が時間差で広がる。輪が通る瞬間に避ける
-   const N=e.ph2?5:3;if(e.ph2)bossHold(e,4.2);for(let k=0;k<N;k++)later(.6+k*(e.ph2?.6:.7),()=>{if(e.st!=='dead')bellWave(e)})}],
+   const N=e.ph2?5:3;if(e.ph2)bossHold(e,4.2);bossAct(e,'bell',Array.from({length:N},(_,k)=>.6+k*(e.ph2?.6:.7)),.6+N*(e.ph2?.6:.7)+.5);for(let k=0;k<N;k++)later(.6+k*(e.ph2?.6:.7),()=>{if(e.st!=='dead')bellWave(e)})}],
  leap:[// 灰被りの騎士
   e=>{bigName('燎原の三連斬','#ffa060');bossHold(e,2.6);bossGlow(e,0xff5a10,2.4);// 3回突進して斬り、通った跡が燃える
-   const N=e.ph2?5:3;if(e.ph2)bossHold(e,3.8);for(let k=0;k<N;k++)later(.35+k*(e.ph2?.6:.7),()=>{if(e.st==='dead')return;const a=Math.atan2(P.pos.x-e.pos.x,P.pos.z-e.pos.z);e.face=a;const L=Math.min(7,Math.hypot(P.pos.x-e.pos.x,P.pos.z-e.pos.z)+1.5);
+   const N=e.ph2?5:3;if(e.ph2)bossHold(e,3.8);bossAct(e,'dash',Array.from({length:N},(_,k)=>.35+k*(e.ph2?.6:.7)+.38),.35+N*(e.ph2?.6:.7)+.6);for(let k=0;k<N;k++)later(.35+k*(e.ph2?.6:.7),()=>{if(e.st==='dead')return;const a=Math.atan2(P.pos.x-e.pos.x,P.pos.z-e.pos.z);e.face=a;const L=Math.min(7,Math.hypot(P.pos.x-e.pos.x,P.pos.z-e.pos.z)+1.5);
     dz('r',e.pos.x,e.pos.z,{a,L,w:1.8,col:0xff6a1a},.38,24*e.dmgMul,e,()=>{const x0=e.pos.x,z0=e.pos.z;let x=x0,z=z0;for(let s=0;s<L;s+=.5){const nx=x0+Math.sin(a)*s,nz=z0+Math.cos(a)*s;if(isWall(ci(nx),cj(nz)))break;x=nx;z=nz}
-     e.pos.x=x;e.pos.z=z;for(let s=1;s<L;s+=1.6){const fx=x0+Math.sin(a)*s,fz=z0+Math.cos(a)*s;if(!isWall(ci(fx),cj(fz))){addFire(fx,fz,.9,0,3,0,0);G.fires[G.fires.length-1].hurtP=true}}
+     {const sx=x0,sz=z0,tx_=x,tz_=z;cfx.push({t:0,dur:.13,up:f=>{if(e.st==='dead')return;const q=eOut3(Math.min(1,f.t/.13));e.pos.x=sx+(tx_-sx)*q;e.pos.z=sz+(tz_-sz)*q},done:()=>{if(e.st!=='dead'){e.pos.x=tx_;e.pos.z=tz_}}})}for(let s=1;s<L;s+=1.6){const fx=x0+Math.sin(a)*s,fz=z0+Math.cos(a)*s;if(!isWall(ci(fx),cj(fz))){addFire(fx,fz,.9,0,3,0,0);G.fires[G.fires.length-1].hurtP=true}}
      burst(e.pos.clone().setY(1),0xff8a3a,26,6,3,.5);SFX.heavy();G.shake=Math.max(G.shake,.3)})})},
-  e=>{bigName('灰の天墜','#ffa060');bossHold(e,2.8);bossGlow(e,0xff5a10,2.6);const tx=P.pos.x,tz=P.pos.z;// 高く跳び、着地点から火柱が外へ広がる
-   e.g.visible=true;cfx.push({t:0,dur:1.1,up:f=>{if(e.st==='dead')return;const k=f.t/f.dur;e.yOff=Math.sin(Math.min(1,k)*Math.PI)*7}});
+  e=>{bigName('灰の天墜','#ffa060');bossHold(e,2.8);bossGlow(e,0xff5a10,2.6);const tx=P.pos.x,tz=P.pos.z;bossAct(e,'dive',[1.1],1.75);// 高く跳び、着地点から火柱が外へ広がる
+   e.g.visible=true;cfx.push({t:0,dur:1.1,up:f=>{if(e.st==='dead')return;const k=f.t/f.dur;/* 0.2秒は深く沈んでから跳ぶ */e.yOff=k<.2?0:Math.sin(Math.min(1,(k-.2)/.8)*Math.PI)*7}});
    dz('c',tx,tz,{r:3,col:0xff4a10},1.1,30*e.dmgMul,e,()=>{if(e.st==='dead')return;e.pos.x=tx;e.pos.z=tz;resolve(e.pos,e.rad);e.yOff=0;shockRing(tx,tz,7,0xffa040,.6);G.shake=.7;SFX.heavy();noise(.8,.35,300,1,'lowpass');
     for(let ring=1;ring<=(e.ph2?5:3);ring++)for(let q=0;q<6+ring*3;q++){const a=q/(6+ring*3)*Math.PI*2+ring,x=tx+Math.sin(a)*ring*2.4,z=tz+Math.cos(a)*ring*2.4;if(isWall(ci(x),cj(z)))continue;later(ring*.25,()=>dz('c',x,z,{r:.9,col:0xff6a10},.45,16*e.dmgMul,e,()=>pillarFx(x,z,0xffa040,1.2)))}})}],
  final:[// 仇
   e=>{bigName('光の剣雨','#fff0c0');bossHold(e,2.6);bossGlow(e,0xffe9a0,2.4);tone(1400,1.4,'sine',.05,700);// 頭上から光の剣が降り注ぐ
-   const N=G.phase3?30:G.phase2?22:12;for(let k=0;k<N;k++){const a=rand(0,6.3),d=k<3?rand(0,1.2):rand(1.5,5.5),x=P.pos.x+Math.sin(a)*d,z=P.pos.z+Math.cos(a)*d;if(isWall(ci(x),cj(z)))continue;
+   const N=G.phase3?30:G.phase2?22:12;bossAct(e,'raise',[],.2+N*(N>12?.07:.1)+.9);for(let k=0;k<N;k++){const a=rand(0,6.3),d=k<3?rand(0,1.2):rand(1.5,5.5),x=P.pos.x+Math.sin(a)*d,z=P.pos.z+Math.cos(a)*d;if(isWall(ci(x),cj(z)))continue;
     later(.2+k*(N>12?.07:.1),()=>dz('c',x,z,{r:1,col:G.phase3?0xff7a5a:0xffe08a},.75,16*e.dmgMul,e,()=>{lightSword(x,z);burst(new V(x,.3,z),0xfff0c0,10,3,3,.5)}))}},
   e=>{bigName('聖十字斬','#fff0c0');bossHold(e,2.4);bossGlow(e,0xffe9a0,2.2);const a=Math.atan2(P.pos.x-e.pos.x,P.pos.z-e.pos.z);// 部屋を横切る2本の巨大な斬撃
+   {const L_=G.phase2?[[-Math.PI/4,0],[Math.PI/4,.45],[0,.9],[Math.PI/2,1.35]]:[[-Math.PI/4,0],[Math.PI/4,.55]];bossAct(e,'cross',L_.map(x=>x[1]+.8),L_[L_.length-1][1]+1.5);e.bm.sd=L_.map(x=>x[0]<0?1:x[0]>0?-1:0)}
    for(const [da,dl] of G.phase2?[[-Math.PI/4,0],[Math.PI/4,.45],[0,.9],[Math.PI/2,1.35]]:[[-Math.PI/4,0],[Math.PI/4,.55]]){const aa=a+da;later(dl,()=>dz('r',e.pos.x-Math.sin(aa)*8,e.pos.z-Math.cos(aa)*8,{a:aa,L:16,w:1.6,col:0xffe08a},.8,28*e.dmgMul,e,()=>{beamFx(e.pos.x-Math.sin(aa)*8,e.pos.z-Math.cos(aa)*8,aa,16);G.shake=Math.max(G.shake,.45);SFX.heavy()}))}}]};
 function bladeDrop(x,z,a){const m=new THREE.Mesh(gc('bdBlade',()=>{const s=new THREE.Shape();s.moveTo(-1.6,0);s.lineTo(1.6,0);s.lineTo(1.6,.5);s.lineTo(-1.6,1.1);s.closePath();return new THREE.ExtrudeGeometry(s,{depth:.08,bevelEnabled:false})}),M(0x8a8c94,{metalness:.8,roughness:.25}));
  m.rotation.y=a+Math.PI/2;m.position.set(x,6,z);const lv=level;lv.add(m);cfx.push({t:0,dur:.9,up:f=>{const k=f.t;m.position.y=k<.12?6-k/.12*6:0;if(k>.6)m.position.y=-(k-.6)*3},done:()=>lv.remove(m)});burst(new V(x,.4,z),0xd8cfb4,14,5,2,.5)}
@@ -4814,7 +4886,7 @@ function applyForm(h,id){const D=DEMONS[id];showSwX(h,id);h.dm.color.setHex(D.da
  h.m.blade.emissive.setHex(D.col);h.m.blade.emissiveIntensity=1.2;h.eyeM.opacity=1;h.eyeM.color.setHex(0xffffff);
  for(const q of h.dp){q.visible=D.tags.includes(q.userData.tag);q.scale.copy(q.userData.base)}
  for(const q of h.human)q.visible=!!D.keepHuman;h.sword.visible=!D.hideSword;h.r.root.scale.setScalar(D.scale);
- const sw=D.keepHuman?.2:(D.shoulder||.2),hw=D.keepHuman?.09:(D.hip||.09),sp=D.keepHuman?0:(D.spread||0);h.r.armR.position.x=-sw;h.r.armL.position.x=sw;h.r.thighR.position.x=-hw;h.r.thighL.position.x=hw;
+ const sw=D.keepHuman?.2:(D.shoulder||.2),hw=D.keepHuman?.09:(D.hip||.09),sp=D.keepHuman?0:(D.spread||0);setShoulder(h.r,sw);h.r.thighR.position.x=-hw;h.r.thighL.position.x=hw;
  applyPose(h.r,{armR:[-.3,0,-.05-sp],foreR:[-.95,0,0],handR:[-.15,0,0],armL:[.05,0,.12+sp],foreL:[-.35,0,0]},1);
  if(h.r.wingL){h.r.wingL.rotation.set(-.2,-.5,0);h.r.wingR.rotation.set(-.2,.5,0)}
  if(h.X.leoW)for(const o of h.X.leoW)o.w.rotation.set(o.pr?.3:-.15,o.sd*(o.pr?.5:.35),0)}
@@ -5073,7 +5145,7 @@ function hitEnemy(e,dmg,o){if(e.sub)return;if(o&&o.demon&&!o.debtPay)dmg*=DEMON_
  if((o.stagger&&(e.type!=='exec'||o.guardBreak))||((e.type==='ghoul'||e.type==='archer'||e.type==='beast'||e.type==='nun'||e.type==='digger'||e.type==='wolf'||e.type==='choir'||e.type==='xbow')&&dmg>=25)){if(!e.broken){const keep=e.st==='stagger'&&e.parried;e.st='stagger';e.t=0;if(!keep){e.parried=false;e.stagDur=.45}hideTele(e)}}
 }
 const isBig=(a,e)=>a.parry===false||(a.dmg||0)>=20||e.type==='boss'||!!e.zb;
-function startAtk(e,a){if(!a._s&&(e.dmgMul||e.sc)){a={...a,_s:1};if(a.dmg)a.dmg=Math.round(a.dmg*(e.dmgMul||1));if(e.sc&&!a.tx&&!a.leap){const k=1+(e.sc-1)*.7;if(a.r)a.r*=k;if(a.off)a.off*=k}else if(e.sc&&a.r)a.r*=1+(e.sc-1)*.4}if((e.zb||e.type==='boss')&&a.kind==='circle'&&!a.pillar&&!a.leap&&!a.rite&&a.tx===undefined&&!a.sty){a={...a};if(a.r>3)a.sty=Math.random()<.5?'spin':'jump';else{const L=['side','over','thrust'].filter(x=>x!==e.lastSty);a.sty=L[Math.floor(Math.random()*L.length)]}e.lastSty=a.sty}
+function startAtk(e,a){if(!a._s&&(e.dmgMul||e.sc)){a={...a,_s:1};if(a.dmg)a.dmg=Math.round(a.dmg*(e.dmgMul||1));if(e.sc&&!a.tx&&!a.leap){const k=1+(e.sc-1)*.7;if(a.r)a.r*=k;if(a.off)a.off*=k}else if(e.sc&&a.r)a.r*=1+(e.sc-1)*.4}if((e.zb||e.type==='boss')&&a.kind==='circle'&&!a.pillar&&!a.leap&&!a.rite&&a.tx===undefined&&!a.sty){a={...a};if(a.r>3)a.sty=Math.random()<.5?'spin':'jump';else{const L=['side','over','thrust'].filter(x=>x!==e.lastSty);a.sty=L[Math.floor(Math.random()*L.length)];/* 構えと当たり方を揃える：薙ぎは自分の周り（下がれば避けられる）、突きは遠く細く（横へずれれば避けられる） */if(a.sty==='side'){a.r*=1.15;a.off=(a.off||0)*.3}else if(a.sty==='thrust'){a.off=(a.off||0)+a.r*.55;a.r*=.68}}e.lastSty=a.sty}
  e.atk=a;e.st='wind';e.t=0;{/* 予兆の閃き：弾ける攻撃は金、弾けない攻撃は赤 */const a0=a,tip=e.rig&&(e.rig.wtip||e.rig.handR);if(tip&&a.wind>.35)later(Math.max(.05,a.wind-.34),()=>{if(e.st!=='wind'||e.atk!==a0)return;const q=new V();tip.getWorldPosition(q);impactFx(q,a0.parry===false?0xff5a3a:0xffe6a8,.5*Math.min(1.6,e.sc||1));tone(a0.parry===false?520:1500,.12,'sine',.025,a0.parry===false?380:1900)})}e.tele.tm.color.setHex(a.parry===false?0xc77825:0xb0402e);if(Math.hypot(e.pos.x-P.pos.x,e.pos.z-P.pos.z)<13){(a.parry===false?SFX.teleO:SFX.teleR)();if(isBig(a,e)){const c=a.parry===false?0xff8a2a:0xff3a2a;burst(e.pos.clone().setY(2.3*(e.sc||1)+(e.type==='exec'?.6:0)),c,10,1.2,2.5,.45);tone(a.parry===false?320:700,.35,'sawtooth',.035,a.parry===false?520:1200)}}}
 function teleCenter(e,a){if(a.tx!==undefined)return new V(a.tx,0,a.tz);return new V(e.pos.x+Math.sin(e.face)*a.off,0,e.pos.z+Math.cos(e.face)*a.off)}
 function updateTele(e){const a=e.atk,k=clamp(e.t/a.wind,0,1),tm=e.tele.tm;tm.opacity=(.12+.5*k);
@@ -5615,52 +5687,55 @@ const IF_KH=[[0,eOut3,{...IF_GUARD}],[.1,eOut3,{armR:[-2.9,.3,.1],foreR:[-.5,0,0
 const IF_KT=[[0,eOut3,{armR:[-1.6,-.1,-.05],foreR:[0,0,0],armL:[.4,-.2,.3],foreL:[-1.6,0,0],spine:[.35,.35,0],thighL:[-.9,0,0],thighR:[.6,0,0],shinR:[.5,0,0],crouch:.12}],[.26,eLin,{armR:[-1.6,-.1,-.05],foreR:[0,0,0],armL:[.4,-.2,.3],foreL:[-1.6,0,0],spine:[.35,.35,0],thighL:[-.9,0,0],thighR:[.6,0,0],shinR:[.5,0,0],crouch:.12}]];
 const LOKI_K1=[[0,eOut3,{armR:[-1.2,.45,0],foreR:[-1.25,0,0],handR:[.3,0,0],spine:[.2,.4,0],armL:[-.5,0,.4],crouch:.1}],[.11,eOut3,{armR:[-1.62,-.05,0],foreR:[0,0,0],handR:[-.05,0,0],spine:[.45,-.3,0],armL:[.6,0,.5],thighL:[-.9,0,0],thighR:[.6,0,0],shinR:[.6,0,0],crouch:.15}],[.22,eLin,{armR:[-1.6,-.05,0],foreR:[0,0,0],spine:[.42,-.28,0],armL:[.55,0,.5],thighL:[-.85,0,0],thighR:[.55,0,0],shinR:[.55,0,0],crouch:.14}],[.34,eIO3,{armR:[-1.1,0,0],foreR:[-.6,0,0],spine:[.15,0,0],armL:[0,0,.3],crouch:.06}]];
 /* 主人公の剣技：構え→振り抜き→残心の鍵ポーズを補間する */
-function kfPose(pz,t,K){let i=0;while(i<K.length-2&&t>K[i+1][0])i++;const a=K[i],b=K[i+1];
- const u=clamp((t-a[0])/Math.max(1e-4,b[0]-a[0]),0,1),f=(b[1]||eIO3)(u),A=a[2],B=b[2],out={crouch:0,lunge:0};
+/* 時間差：肩が先に動き、ひじ・手首は少し遅れてついてくる（鞭のしなり） */
+const KF_LAG={foreL:.022,foreR:.022,handL:.042,handR:.042};
+function kfAt(K,t){let i=0;while(i<K.length-2&&t>K[i+1][0])i++;const a=K[i],b=K[i+1];return [a,b,(b[1]||eIO3)(clamp((t-a[0])/Math.max(1e-4,b[0]-a[0]),0,1))]}
+function kfPose(pz,t,K){const [a,b,f]=kfAt(K,t),A=a[2],B=b[2],out={crouch:0,lunge:0};
  for(const key of new Set([...Object.keys(A),...Object.keys(B)])){
   if(key==='crouch'||key==='lunge'){out[key]=(A[key]??0)+((B[key]??0)-(A[key]??0))*f;continue}
-  const P0=A[key]||pz[key]||[0,0,0],P1=B[key]||pz[key]||[0,0,0];pz[key]=[0,1,2].map(j=>(P0[j]||0)+((P1[j]||0)-(P0[j]||0))*f)}
+  let A_=A,B_=B,ff=f;const lg=KF_LAG[key];if(lg&&t>lg){const q=kfAt(K,t-lg);A_=q[0][2];B_=q[1][2];ff=q[2]}
+  const P0=A_[key]||A[key]||pz[key]||[0,0,0],P1=B_[key]||B[key]||pz[key]||[0,0,0];pz[key]=[0,1,2].map(j=>(P0[j]||0)+((P1[j]||0)-(P0[j]||0))*ff)}
  return out}
 /* 一の太刀：右から左へ、踏み込んで薙ぐ（当たりは0.12秒） */
 const ATK_K1=[
- [0,eOut3,{armR:[-1.2,-.8,0],foreR:[-0.35,0,0],handR:[0,0,0],spine:[.05,-.25,0],head:[0,0.2,0],armL:[-0.3,0,0.3],foreL:[-.6,0,0],crouch:.04,lunge:0}],
- [.07,eOut3,{armR:[-1.3,-1.3,0],foreR:[-0.35,0,0],handR:[.25,0,0],spine:[.02,-.45,0],head:[0,0.45,0],armL:[-0.65,0,0.4],foreL:[-.9,0,0],thighL:[-.2,0,0],thighR:[.1,0,0],crouch:.09,lunge:-.05}],
- [.135,eIn3,{armR:[-1.45,.75,0],foreR:[-0.05,0,0],handR:[-.1,0,0],spine:[.18,.32,0],head:[0,-0.3,0],armL:[-0.2,0,0.7],foreL:[-.4,0,0],thighL:[-.65,0,0],thighR:[.38,0,0],shinR:[.45,0,0],crouch:.14,lunge:.2}],
- [.24,eOut3,{armR:[-1.25,1.15,0],foreR:[-0.35,0,0],handR:[-.25,0,0],spine:[.2,.48,0],head:[0,-0.42,0],armL:[-0.1,0,0.6],foreL:[-.3,0,0],thighL:[-.6,0,0],thighR:[.38,0,0],shinR:[.45,0,0],crouch:.13,lunge:.17}],
- [.34,eIO3,{armR:[-.95,.7,0],foreR:[-0.35,0,0],handR:[-.1,0,0],spine:[.1,.3,0],head:[0,-0.2,0],armL:[0,0,0.3],foreL:[-.35,0,0],thighL:[-.3,0,0],thighR:[.2,0,0],shinR:[.2,0,0],crouch:.06,lunge:.08}]];
+ [0,eOut3,{clavR:[0,-.1,-.08],armR:[-1.15,-.9,0],foreR:[-.9,0,0],handR:[.2,0,0],chest:[0,-.2,0],spine:[.05,-.2,0],head:[0,.4,0],clavL:[0,0,0],armL:[-.35,0,.35],foreL:[-.9,0,0],crouch:.04,lunge:0}],
+ [.07,eOut3,{clavR:[0,-.3,-.18],armR:[-1.2,-1.45,0],foreR:[-1.5,0,0],handR:[.5,0,0],chest:[0,-.35,0],spine:[.02,-.3,0],head:[0,.62,0],clavL:[0,-.15,0],armL:[-.7,0,.45],foreL:[-1.1,0,0],thighL:[-.2,0,0],thighR:[.1,0,0],crouch:.09,lunge:-.05}],
+ [.135,eIn3,{clavR:[0,.35,.05],armR:[-1.45,.6,0],foreR:[-.05,0,0],handR:[-.15,0,0],chest:[0,.3,0],spine:[.18,.25,0],head:[0,-.52,0],clavL:[0,.2,0],armL:[-.15,0,.75],foreL:[-.3,0,0],thighL:[-.65,0,0],thighR:[.38,0,0],shinR:[.45,0,0],crouch:.14,lunge:.2}],
+ [.24,eOut3,{clavR:[0,.3,0],armR:[-1.25,1.2,0],foreR:[-.65,0,0],handR:[-.35,0,0],chest:[0,.4,0],spine:[.2,.38,0],head:[0,-.72,0],clavL:[0,.15,0],armL:[-.05,0,.6],foreL:[-.4,0,0],thighL:[-.6,0,0],thighR:[.38,0,0],shinR:[.45,0,0],crouch:.13,lunge:.17}],
+ [.34,eIO3,{clavR:[0,.1,0],armR:[-.95,.7,0],foreR:[-.6,0,0],handR:[-.1,0,0],chest:[0,.15,0],spine:[.1,.2,0],head:[0,-.32,0],clavL:[0,0,0],armL:[0,0,.3],foreL:[-.45,0,0],thighL:[-.3,0,0],thighR:[.2,0,0],shinR:[.2,0,0],crouch:.06,lunge:.08}]];
 /* 二の太刀：返す刀で左下から右上へ斬り上げる、踏み足を入れ替える */
 const ATK_K2=[
- [0,eOut3,{armR:[-1,.7,0],foreR:[-0.35,0,0],handR:[0,0,0],spine:[.1,.3,0],head:[0,-0.2,0],armL:[0,0,0.3],foreL:[-.35,0,0],thighL:[-.3,0,0],thighR:[.2,0,0],crouch:.06,lunge:.05}],
- [.06,eOut3,{armR:[-.8,1.3,0],foreR:[-0.35,0,0],handR:[.35,0,0],spine:[.14,.5,0],head:[0,-0.5,0],armL:[-0.5,0,0.3],foreL:[-.8,0,0],thighL:[-.1,0,0],thighR:[-.1,0,0],crouch:.11,lunge:0}],
- [.135,eIn3,{armR:[-1.85,-.75,0],foreR:[-0.1,0,0],handR:[-.2,0,0],spine:[.04,-.35,0],head:[0,0.35,0],armL:[0.25,0,0.6],foreL:[-.3,0,0],thighR:[-.65,0,0],thighL:[.38,0,0],shinL:[.45,0,0],crouch:.12,lunge:.2}],
- [.24,eOut3,{armR:[-2.05,-1.15,0],foreR:[-0.35,0,0],handR:[-.3,0,0],spine:[-.02,-.5,0],head:[0,0.45,0],armL:[0.2,0,0.55],foreL:[-.3,0,0],thighR:[-.6,0,0],thighL:[.38,0,0],shinL:[.45,0,0],crouch:.1,lunge:.16}],
- [.34,eIO3,{armR:[-1.35,-.7,0],foreR:[-0.35,0,0],handR:[-.1,0,0],spine:[.04,-.3,0],head:[0,0.2,0],armL:[-0.1,0,0.3],foreL:[-.4,0,0],thighR:[-.3,0,0],thighL:[.2,0,0],shinL:[.2,0,0],crouch:.05,lunge:.06}]];
+ [0,eOut3,{clavR:[0,.1,0],armR:[-1,.7,0],foreR:[-.6,0,0],handR:[0,0,0],chest:[0,.15,0],spine:[.1,.2,0],head:[0,-.32,0],armL:[0,0,.3],foreL:[-.45,0,0],thighL:[-.3,0,0],thighR:[.2,0,0],crouch:.06,lunge:.05}],
+ [.06,eOut3,{clavR:[0,.25,.1],armR:[-.75,1.35,0],foreR:[-1.25,0,0],handR:[.45,0,0],chest:[0,.35,0],spine:[.14,.4,0],head:[0,-.72,0],clavL:[0,.2,0],armL:[-.5,0,.3],foreL:[-1,0,0],thighL:[-.1,0,0],thighR:[-.1,0,0],crouch:.11,lunge:0}],
+ [.135,eIn3,{clavR:[0,-.2,-.2],armR:[-1.9,-.75,0],foreR:[-.08,0,0],handR:[-.25,0,0],chest:[0,-.3,0],spine:[.04,-.3,0],head:[0,.6,0],clavL:[0,-.15,0],armL:[.25,0,.6],foreL:[-.3,0,0],thighR:[-.65,0,0],thighL:[.38,0,0],shinL:[.45,0,0],crouch:.12,lunge:.2}],
+ [.24,eOut3,{clavR:[0,-.25,-.25],armR:[-2.15,-1.15,0],foreR:[-.55,0,0],handR:[-.4,0,0],chest:[0,-.42,0],spine:[-.02,-.4,0],head:[0,.8,0],clavL:[0,-.1,0],armL:[.2,0,.55],foreL:[-.35,0,0],thighR:[-.6,0,0],thighL:[.38,0,0],shinL:[.45,0,0],crouch:.1,lunge:.16}],
+ [.34,eIO3,{clavR:[0,-.05,-.05],armR:[-1.35,-.7,0],foreR:[-.6,0,0],handR:[-.1,0,0],chest:[0,-.15,0],spine:[.04,-.2,0],head:[0,.35,0],clavL:[0,0,0],armL:[-.1,0,.3],foreL:[-.45,0,0],thighR:[-.3,0,0],thighL:[.2,0,0],shinL:[.2,0,0],crouch:.05,lunge:.06}]];
 /* 三の太刀：両手で振りかぶり、真上から叩き割る（当たりは0.18秒） */
 const ATK_K3=[
- [0,eOut3,{armR:[-1.6,.3,0],foreR:[-.6,0,0],handR:[0,0,0],spine:[0,.2,0],head:[0,0,0],armL:[-.3,0,.3],foreL:[-.5,0,0],crouch:.05,lunge:.04}],
- [.1,eOut3,{armR:[-3.05,.1,0],foreR:[-.5,0,0],handR:[.45,0,0],armL:[-2.75,-.35,0],foreL:[-.6,0,0],spine:[-.28,0,0],head:[.18,0,0],thighL:[-.3,0,0],thighR:[.2,0,0],crouch:.02,lunge:-.08}],
- [.185,eIn3,{armR:[-1.3,0,0],foreR:[-.05,0,0],handR:[-.05,0,0],armL:[-.8,-.6,.1],foreL:[-.5,0,0],spine:[.5,0,0],head:[-.35,0,0],thighL:[-.9,0,0],thighR:[.58,0,0],shinR:[.75,0,0],shinL:[.2,0,0],crouch:.28,lunge:.32}],
- [.32,eOut3,{armR:[-1.25,0,0],foreR:[-.1,0,0],handR:[-.2,0,0],armL:[-.75,-.55,.1],foreL:[-.5,0,0],spine:[.45,0,0],head:[-.3,0,0],thighL:[-.85,0,0],thighR:[.55,0,0],shinR:[.7,0,0],shinL:[.2,0,0],crouch:.25,lunge:.3}],
- [.46,eIO3,{armR:[-.9,0,-.05],foreR:[-.5,0,0],handR:[0,0,0],armL:[-.3,0,.3],foreL:[-.4,0,0],spine:[.2,0,0],head:[-.1,0,0],thighL:[-.3,0,0],thighR:[.2,0,0],shinR:[.2,0,0],crouch:.08,lunge:.1}]];
+ [0,eOut3,{clavR:[0,0,0],armR:[-1.6,.3,0],foreR:[-.9,0,0],handR:[0,0,0],chest:[0,.1,0],spine:[0,.15,0],head:[0,-.25,0],clavL:[0,0,0],armL:[-.3,0,.3],foreL:[-.7,0,0],crouch:.05,lunge:.04}],
+ [.1,eOut3,{clavR:[0,-.15,-.3],armR:[-2.85,.1,0],foreR:[-1.4,0,0],handR:[.6,0,0],clavL:[0,.15,.3],armL:[-2.75,-.35,0],foreL:[-.6,0,0],chest:[-.15,0,0],spine:[-.3,0,0],head:[.3,0,0],thighL:[-.3,0,0],thighR:[.2,0,0],crouch:.02,lunge:-.08}],
+ [.185,eIn3,{clavR:[0,.3,.1],armR:[-1.3,0,0],foreR:[-.05,0,0],handR:[-.1,0,0],clavL:[0,-.3,-.1],armL:[-.8,-.6,.1],foreL:[-.5,0,0],chest:[.25,0,0],spine:[.45,0,0],head:[-.55,0,0],thighL:[-.9,0,0],thighR:[.58,0,0],shinR:[.75,0,0],shinL:[.2,0,0],crouch:.28,lunge:.32}],
+ [.32,eOut3,{clavR:[0,.25,.12],armR:[-1.2,0,0],foreR:[-.35,0,0],handR:[-.25,0,0],clavL:[0,-.25,-.1],armL:[-.75,-.55,.1],foreL:[-.5,0,0],chest:[.22,0,0],spine:[.42,0,0],head:[-.5,0,0],thighL:[-.85,0,0],thighR:[.55,0,0],shinR:[.7,0,0],shinL:[.2,0,0],crouch:.25,lunge:.3}],
+ [.46,eIO3,{clavR:[0,.05,0],armR:[-.9,0,-.05],foreR:[-.7,0,0],handR:[0,0,0],clavL:[0,0,0],armL:[-.3,0,.3],foreL:[-.45,0,0],chest:[.05,0,0],spine:[.2,0,0],head:[-.15,0,0],thighL:[-.3,0,0],thighR:[.2,0,0],shinR:[.2,0,0],crouch:.08,lunge:.1}]];
 /* 回転斬り：身を沈めて溜め、一回転で薙ぎ払う */
 const ATK_K3S=[
- [0,eOut3,{armR:[-1.3,-1.2,0],foreR:[-0.35,0,0],handR:[0,0,0],spine:[0.1,-0.5,0],armL:[-0.4,0,0.4],crouch:.08,lunge:0}],
- [.1,eOut3,{armR:[-1.35,-1.5,0],foreR:[-0.35,0,0],spine:[0.22,-0.85,0],head:[0,0.5,0],armL:[-0.6,0,0.6],thighL:[-.5,0,0],thighR:[.3,0,0],shinR:[.4,0,0],crouch:.2,lunge:-.04}],
- [.18,eIn3,{armR:[-1.55,1.5,0],foreR:[0,0,0],handR:[0,0,0],spine:[0.18,-0,0],head:[0,-0,0],armL:[-1.2,0,0.2],foreL:[0,0,0],thighL:[-.4,0,.2],thighR:[.25,0,-.2],crouch:.16,lunge:.12}],
- [.34,eLin,{armR:[-1.55,1.5,0],foreR:[0,0,0],spine:[0.15,-0,0],armL:[-1.2,0,0.2],foreL:[0,0,0],thighL:[-.4,0,.2],thighR:[.25,0,-.2],crouch:.14,lunge:.1}],
- [.46,eIO3,{armR:[-0.9,1,0],foreR:[-0.35,0,0],spine:[0.08,0.2,0],armL:[-0.2,0,0.3],foreL:[-.4,0,0],crouch:.06,lunge:.05}]];
+ [0,eOut3,{clavR:[0,-.15,-.05],armR:[-1.3,-1.2,0],foreR:[-1,0,0],handR:[0,0,0],chest:[0,-.25,0],spine:[.1,-.45,0],head:[0,.6,0],armL:[-.4,0,.4],foreL:[-.8,0,0],crouch:.08,lunge:0}],
+ [.1,eOut3,{clavR:[0,-.3,-.15],armR:[-1.35,-1.55,0],foreR:[-1.45,0,0],handR:[.4,0,0],chest:[0,-.45,0],spine:[.22,-.75,0],head:[0,1,0],clavL:[0,-.2,0],armL:[-.6,0,.6],foreL:[-1,0,0],thighL:[-.5,0,0],thighR:[.3,0,0],shinR:[.4,0,0],crouch:.2,lunge:-.04}],
+ [.18,eIn3,{clavR:[0,.35,.05],armR:[-1.55,1.5,0],foreR:[-.05,0,0],handR:[-.1,0,0],chest:[0,.25,0],spine:[.18,0,0],head:[0,-.25,0],clavL:[0,.25,0],armL:[-1.2,0,.2],foreL:[-.1,0,0],thighL:[-.4,0,.2],thighR:[.25,0,-.2],crouch:.16,lunge:.12}],
+ [.34,eLin,{clavR:[0,.3,0],armR:[-1.55,1.5,0],foreR:[-.15,0,0],chest:[0,.25,0],spine:[.15,0,0],head:[0,-.25,0],clavL:[0,.2,0],armL:[-1.2,0,.2],foreL:[-.1,0,0],thighL:[-.4,0,.2],thighR:[.25,0,-.2],crouch:.14,lunge:.1}],
+ [.46,eIO3,{clavR:[0,.1,0],armR:[-.9,1,0],foreR:[-.6,0,0],chest:[0,.15,0],spine:[.08,.2,0],head:[0,-.35,0],clavL:[0,0,0],armL:[-.2,0,.3],foreL:[-.45,0,0],crouch:.06,lunge:.05}]];
 /* 溜め斬り：頭上の溜めから、体ごと叩きつけて地を割る（当たりは0.14秒） */
 const HEAVY_K=[
- [0,eOut3,{armR:[-2.85,-.25,0],foreR:[-.4,0,0],handR:[.3,0,0],armL:[-2.6,.25,0],foreL:[-.5,0,0],spine:[-.2,0,0],head:[.15,0,0],thighL:[-.5,0,0],thighR:[.35,0,0],shinR:[.5,0,0],crouch:.06,lunge:-.05}],
- [.13,eIn3,{armR:[-1.25,-.1,0],foreR:[-.05,0,0],handR:[-.05,0,0],armL:[-.6,-.5,.1],foreL:[-.4,0,0],spine:[.55,0,0],head:[-.4,0,0],thighL:[-1,0,0],thighR:[.62,0,0],shinR:[.85,0,0],shinL:[.25,0,0],crouch:.32,lunge:.3}],
- [.3,eOut3,{armR:[-1.2,-.1,0],foreR:[-.1,0,0],handR:[-.25,0,0],armL:[-.6,-.45,.1],foreL:[-.4,0,0],spine:[.5,0,0],head:[-.3,0,0],thighL:[-.95,0,0],thighR:[.6,0,0],shinR:[.8,0,0],shinL:[.25,0,0],crouch:.29,lunge:.28}],
- [.5,eIO3,{armR:[-.6,0,-.05],foreR:[-.7,0,0],handR:[-.1,0,0],armL:[0,0,.2],foreL:[-.35,0,0],spine:[.15,0,0],head:[0,0,0],thighL:[-.3,0,0],thighR:[.2,0,0],shinR:[.2,0,0],shinL:[0,0,0],crouch:.06,lunge:.05}]];
+ [0,eOut3,{clavR:[0,-.15,-.3],armR:[-2.85,-.25,0],foreR:[-1.35,0,0],handR:[.6,0,0],clavL:[0,.15,.3],armL:[-2.6,.25,0],foreL:[-.9,0,0],chest:[-.2,0,0],spine:[-.2,0,0],head:[.35,0,0],thighL:[-.5,0,0],thighR:[.35,0,0],shinR:[.5,0,0],crouch:.06,lunge:-.05}],
+ [.13,eIn3,{clavR:[0,.35,.12],armR:[-1.25,-.1,0],foreR:[-.05,0,0],handR:[-.1,0,0],clavL:[0,-.35,-.12],armL:[-.6,-.5,.1],foreL:[-.4,0,0],chest:[.3,0,0],spine:[.55,0,0],head:[-.7,0,0],thighL:[-1,0,0],thighR:[.62,0,0],shinR:[.85,0,0],shinL:[.25,0,0],crouch:.32,lunge:.3}],
+ [.3,eOut3,{clavR:[0,.3,.12],armR:[-1.2,-.1,0],foreR:[-.3,0,0],handR:[-.3,0,0],clavL:[0,-.3,-.1],armL:[-.6,-.45,.1],foreL:[-.4,0,0],chest:[.28,0,0],spine:[.5,0,0],head:[-.65,0,0],thighL:[-.95,0,0],thighR:[.6,0,0],shinR:[.8,0,0],shinL:[.25,0,0],crouch:.29,lunge:.28}],
+ [.5,eIO3,{clavR:[0,0,0],armR:[-.6,0,-.05],foreR:[-.8,0,0],handR:[-.1,0,0],clavL:[0,0,0],armL:[0,0,.2],foreL:[-.45,0,0],chest:[.05,0,0],spine:[.15,0,0],head:[-.1,0,0],thighL:[-.3,0,0],thighR:[.2,0,0],shinR:[.2,0,0],shinL:[0,0,0],crouch:.06,lunge:.05}]];
 /* 突進突き：肘を引き絞り、体ごと一直線に突く */
 const THRUST_K=[
- [0,eOut3,{armR:[-1.45,.45,0],foreR:[-.55,0,0],handR:[0,0,0],spine:[.22,.4,0],head:[0,-.25,0],armL:[-.6,0,.4],foreL:[-.8,0,0],thighL:[-.4,0,0],thighR:[.3,0,0],crouch:.14,lunge:-.04}],
- [.06,eOut3,{armR:[-1.62,-.05,0],foreR:[0,0,0],handR:[-.05,0,0],spine:[.52,-.28,0],head:[-.32,.22,0],armL:[.75,0,.5],foreL:[-.2,0,0],thighL:[-1.05,0,0],thighR:[.72,0,0],shinR:[.75,0,0],crouch:.17,lunge:.12}],
- [.2,eLin,{armR:[-1.6,-.05,0],foreR:[0,0,0],spine:[.48,-.25,0],head:[-.3,.2,0],armL:[.7,0,.5],foreL:[-.2,0,0],thighL:[-1,0,0],thighR:[.7,0,0],shinR:[.7,0,0],crouch:.16,lunge:.1}],
- [.26,eIO3,{armR:[-1.3,0,0],foreR:[-.4,0,0],handR:[0,0,0],spine:[.3,0,0],head:[0,0,0],armL:[.2,0,.4],foreL:[-.3,0,0],thighL:[-.5,0,0],thighR:[.35,0,0],shinR:[.35,0,0],crouch:.1,lunge:.05}]];
+ [0,eOut3,{clavR:[0,-.35,-.05],armR:[.35,.15,0],foreR:[-1.85,0,0],handR:[-.15,0,0],chest:[0,-.35,0],spine:[.15,-.2,0],head:[0,.55,0],clavL:[0,-.2,0],armL:[-.7,0,.4],foreL:[-.9,0,0],thighL:[-.4,0,0],thighR:[.3,0,0],crouch:.14,lunge:-.04}],
+ [.06,eOut3,{clavR:[0,.45,0],armR:[-1.6,-.05,0],foreR:[-.02,0,0],handR:[-.05,0,0],chest:[0,.35,0],spine:[.5,.15,0],head:[-.3,-.5,0],clavL:[0,.2,0],armL:[.75,0,.5],foreL:[-.2,0,0],thighL:[-1.05,0,0],thighR:[.72,0,0],shinR:[.75,0,0],crouch:.17,lunge:.12}],
+ [.2,eLin,{clavR:[0,.4,0],armR:[-1.6,-.05,0],foreR:[-.05,0,0],chest:[0,.32,0],spine:[.48,.13,0],head:[-.3,-.45,0],clavL:[0,.2,0],armL:[.7,0,.5],foreL:[-.2,0,0],thighL:[-1,0,0],thighR:[.7,0,0],shinR:[.7,0,0],crouch:.16,lunge:.1}],
+ [.26,eIO3,{clavR:[0,.1,0],armR:[-1.2,0,0],foreR:[-.7,0,0],handR:[0,0,0],chest:[0,.1,0],spine:[.3,0,0],head:[0,-.1,0],clavL:[0,0,0],armL:[.2,0,.4],foreL:[-.4,0,0],thighL:[-.5,0,0],thighR:[.35,0,0],shinR:[.35,0,0],crouch:.1,lunge:.05}]];
 function animatePlayer(dt){
  const r=HERO.r,g=r.root,p=P,pz={};g.position.set(p.pos.x,G.airY||0,p.pos.z);g.rotation.y=p.face;g.rotation.x=0;g.rotation.z=0;
  HERO.m.blade.emissiveIntensity=0;let k=1-Math.pow(.0002,dt),crouch=0,lunge=0;if(P.clashT>0)P.clashT-=dt;r.hips.rotation.x=Math.atan2(Math.sin(r.hips.rotation.x),Math.cos(r.hips.rotation.x));
@@ -5670,7 +5745,7 @@ function animatePlayer(dt){
   case 'attack':{const sp3=p.combo===3&&knows('spin');k=p.t<.04?1-Math.pow(1e-5,dt):1;
    const S=kfPose(pz,p.t,p.combo===1?ATK_K1:p.combo===2?ATK_K2:sp3?ATK_K3S:ATK_K3);crouch=S.crouch;lunge=S.lunge;
    if(sp3)g.rotation.y=p.face+Math.PI*2*eOut3(clamp((p.t-.1)/.24,0,1));break}
-  case 'charge':pz.armR=[-2.75,-.25,0];pz.foreR=[-.35,0,0];pz.handR=[0,0,0];pz.armL=[-2.5,.25,0];pz.foreL=[-.5,0,0];pz.spine=[-.12,0,0];pz.thighL=[-.5,0,0];pz.thighR=[.35,0,0];pz.shinR=[.5,0,0];crouch=.08;HERO.m.blade.emissiveIntensity=Math.min(1.6,p.t*3);break;
+  case 'charge':pz.clavR=[0,-.15,-.3];pz.clavL=[0,.15,.3];pz.armR=[-2.75,-.25,0];pz.foreR=[-1.3,0,0];pz.handR=[.55,0,0];pz.armL=[-2.5,.25,0];pz.foreL=[-.9,0,0];pz.chest=[-.15,0,0];pz.spine=[-.12,0,0];pz.head=[.25,0,0];pz.thighL=[-.5,0,0];pz.thighR=[.35,0,0];pz.shinR=[.5,0,0];crouch=.08;HERO.m.blade.emissiveIntensity=Math.min(1.6,p.t*3);break;
   case 'heavy':{k=p.t<.03?1-Math.pow(1e-5,dt):1;const S=kfPose(pz,p.t,HEAVY_K);crouch=S.crouch;lunge=S.lunge;break}
   case 'dodge':{const q=clamp(p.t/((p.dodgeKind==='roll'?.48:.36)*(p.dodgeMul||1)),0,1),s=Math.sin(q*Math.PI);k=1;
    if(p.dodgeKind==='back'){/* 後ろへ跳ぶ：膝を抱えて軽く浮く */pz.spine=[.35*s,0,0];pz.head=[-.2*s,0,0];pz.thighL=[-.9*s,0,0];pz.thighR=[-.5*s,0,0];pz.shinL=[1.3*s,0,0];pz.shinR=[.9*s,0,0];pz.armL=[-.7*s,0,.6*s];pz.armR=[-.9*s,0,-.4*s];crouch=-.2*s}
@@ -5697,7 +5772,7 @@ function animatePlayer(dt){
  r.hips.position.y=r.baseY-crouch+(sp>.05?Math.abs(Math.sin(r.phase))*.04:0);
  {const D0=DEMONS[G.demon],e0=HERO.df*HERO.df*(3-2*HERO.df),full0=!D0.keepHuman;
   const sw=.2+((full0&&D0.shoulder?D0.shoulder:.2)-.2)*e0,hw=.09+((full0&&D0.hip?D0.hip:.09)-.09)*e0,spr=(full0&&D0.spread||0)*e0;
-  r.armR.position.x=-sw;r.armL.position.x=sw;r.thighR.position.x=-hw;r.thighL.position.x=hw;
+  setShoulder(r,sw);r.thighR.position.x=-hw;r.thighL.position.x=hw;
   if(spr){addP(pz,'armL',[0,0,spr]);addP(pz,'armR',[0,0,-spr]);addP(pz,'thighL',[0,0,spr*.4]);addP(pz,'thighR',[0,0,-spr*.4])}}
  if(G.emo&&G.emo.calm&&!(HERO.df>.45)&&P.st!=='dead'){const ad=(n,v)=>{const a=pz[n]||[0,0,0];pz[n]=[a[0]+v[0],a[1]+v[1],a[2]+v[2]]};ad('head',[.14,0,0]);ad('chest',[.07,0,0])}/* 安らぎを失うと、首をすくめて体が強ばったまま */
  applyPose(r,pz,k);
