@@ -698,10 +698,33 @@ const lathe=(pts,seg,ps,pl)=>new THREE.LatheGeometry(pts.map(([r,y])=>new THREE.
 const ttube=(key,pts,r0,r1,ts,rs)=>gc(key,()=>{ts=ts||16;rs=rs||6;const cv=new THREE.CatmullRomCurve3(pts.map(p=>new THREE.Vector3(...p)));const g=new THREE.TubeGeometry(cv,ts,1,rs,false);const P=g.attributes.position,R=rs+1;
  for(let i=0;i<=ts;i++){const c=cv.getPointAt(i/ts),k=r0+(r1-r0)*(i/ts);for(let j=0;j<R;j++){const q=i*R+j;P.setXYZ(q,c.x+(P.getX(q)-c.x)*k,c.y+(P.getY(q)-c.y)*k,c.z+(P.getZ(q)-c.z)*k)}}g.computeVertexNormals();return g});
 const limb=(r1,r2,len,seg)=>{const g=new THREE.CylinderGeometry(r1,r2,len,seg||6);g.translate(0,-len/2,0);return g};
+/* 太さに変化のある手足：rs は上から下への半径の並び（0〜1の位置と半径） */
+const limbT=(rs,len,seg)=>lathe(rs.map(([t,r])=>[r,-t*len]).reverse(),seg||6);
+function mergePN(list){const gs=list.map(([g,m])=>{const q=g.index?g.toNonIndexed():g.clone();q.applyMatrix4(m);return q});let n=0;gs.forEach(q=>n+=q.attributes.position.count);
+ const P=new Float32Array(n*3),N=new Float32Array(n*3);let o=0;for(const q of gs){P.set(q.attributes.position.array,o*3);N.set(q.attributes.normal.array,o*3);o+=q.attributes.position.count}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setAttribute('normal',new THREE.BufferAttribute(N,3));return g}
+/* ミトンの手：手のひら＋前へ曲げた指のかたまり＋内側の親指（1つにまとめて描画を増やさない） */
+const mxq=(x,y,z,rx,ry,rz)=>new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),new THREE.Quaternion().setFromEuler(new THREE.Euler(rx||0,ry||0,rz||0)),new THREE.Vector3(1,1,1));
+const mitten=(a,sd)=>mergePN([[new THREE.BoxGeometry(a*1.5,a*1.15,a*1.05),mxq(0,-a*.5,0)],[new THREE.BoxGeometry(a*1.42,a*.95,a*.9),mxq(0,-a*1.25,a*.18,.45,0,0)],[new THREE.BoxGeometry(a*.5,a*.85,a*.55),mxq(sd*a*.72,-a*.55,a*.4,.3,0,sd*-.35)]]);
 function setShoulder(r,sw){if(r.clavR){r.clavR.position.x=-sw*.35;r.clavL.position.x=sw*.35;r.armR.position.x=-sw*.65;r.armL.position.x=sw*.65}else{r.armR.position.x=-sw;r.armL.position.x=sw}}
+/* 胴を胸と腹に分ける：みぞおちより上の部品は胸の枠へ移し、またぐ大きな部品は三角形ごとに上下に切り分ける。
+   これで胸のひねり・反りが体の形として見える */
+const SPLIT_C={};
+function splitGeo(g,mat,cut){const key=g.uuid+'|'+mat.elements.map(v=>v.toFixed(3)).join(',')+'|'+cut.toFixed(3);if(SPLIT_C[key])return SPLIT_C[key];
+ const q=g.index?g.toNonIndexed():g,P=q.attributes.position,n=P.count/3,lo=[],hi=[],v=new THREE.Vector3();
+ for(let t=0;t<n;t++){let y=0;for(let j=0;j<3;j++){v.fromBufferAttribute(P,t*3+j).applyMatrix4(mat);y+=v.y}(y/3<cut?lo:hi).push(t)}
+ const mk=L=>{if(!L.length)return null;const o=new THREE.BufferGeometry();for(const nm in q.attributes){const A=q.attributes[nm],k=A.itemSize,arr=new A.array.constructor(L.length*3*k);L.forEach((t,i)=>{for(let j=0;j<3*k;j++)arr[i*3*k+j]=A.array[t*3*k+j]});o.setAttribute(nm,new THREE.BufferAttribute(arr,k))}return o};
+ return SPLIT_C[key]=[mk(lo),mk(hi)]}
+function splitTorso(r,skip){if(!r||!r.chestP||!r.d)return;const cut=r.d.torso*.55,sp=r.spine;r.root.updateWorldMatrix(true,true);
+ const inv=new THREE.Matrix4().copy(sp.matrixWorld).invert(),B=new THREE.Box3(),M_=new THREE.Matrix4();
+ for(const c of [...sp.children]){if(c===r.chestP||c===r.thighL||c===r.thighR||(skip&&skip.has(c)))continue;
+  B.setFromObject(c);if(B.isEmpty())continue;B.applyMatrix4(inv);
+  if(B.min.y>=cut-.02){r.chest.attach(c);continue}
+  if(c.isMesh&&!Array.isArray(c.material)&&B.max.y>cut+.04&&B.max.y-B.min.y>r.d.torso*.35){c.updateMatrix();const [lo,hi]=splitGeo(c.geometry,c.matrix,cut);if(!lo||!hi)continue;
+   const u=new THREE.Mesh(hi,c.material);u.position.copy(c.position);u.quaternion.copy(c.quaternion);u.scale.copy(c.scale);u.castShadow=c.castShadow;u.receiveShadow=c.receiveShadow;c.geometry=lo;sp.add(u);r.chest.attach(u)}}}
 function skeleton(d){
  const root=new THREE.Group();root.rotation.order='YXZ';const r={root};
- r.hips=grp(root,0,d.thigh+d.shin+.05,0);r.spine=grp(r.hips,0,0,0);r.chest=grp(r.spine,0,d.torso,0);r.head=grp(r.chest,0,d.neck,0);
+ r.hips=grp(root,0,d.thigh+d.shin+.05,0);r.spine=grp(r.hips,0,0,0);r.d=d;/* 胸の関節はみぞおちの高さ。r.chest は肩の高さの取り付け枠（ひねりは r.chestP で回す） */r.chestP=grp(r.spine,0,d.torso*.55,0);r.chest=grp(r.chestP,0,d.torso*.45,0);r.head=grp(r.chest,0,d.neck,0);
  /* 肩の付け根（鎖骨）：肩をすくめる・前へ出す・後ろへ引く */r.clavR=grp(r.chest,-d.shoulder*.35,-.05,0);r.clavL=grp(r.chest,d.shoulder*.35,-.05,0);
  r.armR=grp(r.clavR,-d.shoulder*.65,0,0);r.armL=grp(r.clavL,d.shoulder*.65,0,0);
  r.foreR=grp(r.armR,0,-d.up,0);r.foreL=grp(r.armL,0,-d.up,0);r.handR=grp(r.foreR,0,-d.fore,0);r.handL=grp(r.foreL,0,-d.fore,0);
@@ -709,14 +732,14 @@ function skeleton(d){
  r.baseY=r.hips.position.y;r.phase=Math.random()*6;return r}
 function addLimbs(r,d,m,o){const a=o.arm,l=o.leg;
  for(const s of ['L','R']){
-  part(gc('up'+d.up+a,()=>limb(a,a*.82,d.up)),m.arm,r['arm'+s]);
-  part(gc('fo'+d.fore+a,()=>limb(a*.85,a*.68,d.fore)),m.fore||m.arm,r['fore'+s]);
+  part(gc('up2'+d.up+a,()=>limbT([[0,a*.98],[.35,a*1.1],[.75,a*.92],[1,a*.78]],d.up)),m.arm,r['arm'+s]);
+  part(gc('fo2'+d.fore+a,()=>limbT([[0,a*.86],[.25,a*.95],[.7,a*.7],[1,a*.58]],d.fore)),m.fore||m.arm,r['fore'+s]);
   /* 継ぎ目：肩・ひじ・手首に丸い関節を入れ、深く曲げても割れて見えないようにする */
   part(gc('shb'+a,()=>new THREE.SphereGeometry(a*1.12,8,6)),m.arm,r['arm'+s],0,-a*.15,0,false);
   part(gc('el2'+a,()=>new THREE.SphereGeometry(a*.9,8,6)),m.arm,r['fore'+s],0,0,0,false);
-  part(gc('hd'+a,()=>new THREE.BoxGeometry(a*1.5,a*1.9,a*1.25)),m.hand||m.skin,r['hand'+s],0,-a*.7,0);
-  part(gc('th'+d.thigh+l,()=>limb(l,l*.8,d.thigh)),m.leg,r['thigh'+s]);
-  part(gc('sh'+d.shin+l,()=>limb(l*.8,l*.58,d.shin)),m.shin||m.leg,r['shin'+s]);
+  part(gc('mit'+s+a,()=>mitten(a,s==='R'?1:-1)),m.hand||m.skin,r['hand'+s],0,0,0);
+  part(gc('th2'+d.thigh+l,()=>limbT([[0,l*1.02],[.3,l*1.08],[.8,l*.85],[1,l*.78]],d.thigh)),m.leg,r['thigh'+s]);
+  part(gc('sh2'+d.shin+l,()=>limbT([[0,l*.8],[.28,l*.9],[.75,l*.6],[1,l*.52]],d.shin)),m.shin||m.leg,r['shin'+s]);
   part(gc('kn'+l,()=>new THREE.IcosahedronGeometry(l*.85,0)),m.knee||m.leg,r['shin'+s],0,0,0,false);
   part(gc('ft'+d.shin+l,()=>{const g=new THREE.BoxGeometry(l*1.45,l*1.05,l*3.1);g.translate(0,0,l*.75);return g}),m.foot||m.leg,r['shin'+s],0,-d.shin+l*.35,0)}}
 function makeSword(par,len,w,blade,hilt){const s=grp(par,0,-.06,0);
@@ -1568,7 +1591,7 @@ function buildHero(){
     bh(gc('bhNeedle',()=>{const g=new THREE.ConeGeometry(.06,.14,5);g.translate(0,.2,0);return g}),needle,br)}
    X.bhSeg.push(sg);par=sg});
  }
- scene.add(r.root);return {r,m,eyeM,sword,swBase,runeM,gemM,swX,dp,aura,recolor,df:0,lantern,dm,glow,ringG,gearG,handG,flames,IF,LV,cloakM,human,X};
+ splitTorso(r,new Set(dp));scene.add(r.root);return {r,m,eyeM,sword,swBase,runeM,gemM,swX,dp,aura,recolor,df:0,lantern,dm,glow,ringG,gearG,handG,flames,IF,LV,cloakM,human,X};
 }
 const HERO=buildHero();
 const wisp=new THREE.Group();
@@ -1600,7 +1623,19 @@ function decorEnemy(type,res){const r=res.rig,g=res.g,add=(geo,mat,par,x,y,z)=>{
  if(type==='wolf'){g.scale.multiplyScalar(.62);res.mats.forEach(mt=>{if(mt.emissiveIntensity>1){mt.emissiveIntensity=.6;mt.userData.emiI=.6}else mt.color.setHex(0x4a4642)});if(r.flames)r.flames.forEach(f=>f.visible=false)}
  if(type==='xbow'){const wood=M(0x4a3020),iron=M(0x3a3a3e,{metalness:.6});const xb=new THREE.Group();xb.position.set(0,-.12,.05);xb.rotation.x=-1.4;r.handR.add(xb);
   add(gc('xbStock',()=>new THREE.BoxGeometry(.07,.07,.7)),wood,xb,0,0,.15);add(gc('xbArc',()=>new THREE.TorusGeometry(.32,.025,4,10,Math.PI)),iron,xb,0,0,.45).rotation.set(Math.PI/2,0,0);
-  add(gc('xbHood',()=>new THREE.ConeGeometry(.15,.3,6)),M(0x5a1010),r.head,0,.2,-.02)}
+  xb.scale.setScalar(1.35);
+  /* 弩兵：弓とフードを外し、つば広の帽子・胸当て・肩当ての重装に。弓兵と形で見分けられるようにする */
+  const iron2=M(0x4a4c52,{metalness:.55,roughness:.45}),brass=M(0x8a6a30,{metalness:.6,roughness:.4}),felt=M(0x2a2218);
+  const bowG=r.handL.children.find(c=>c.isGroup);if(bowG)r.handL.remove(bowG);
+  const hood=r.head.children.find(c=>c.geometry===GC['arHood']);if(hood)r.head.remove(hood);
+  add(gc('xbBrim',()=>new THREE.CylinderGeometry(.34,.34,.025,12)),felt,r.head,0,.24,0);
+  add(gc('xbCrown',()=>new THREE.CylinderGeometry(.13,.16,.2,8)),felt,r.head,0,.34,0);
+  add(gc('xbBand',()=>new THREE.CylinderGeometry(.165,.165,.04,8)),brass,r.head,0,.27,0);
+  add(gc('xbMask',()=>new THREE.BoxGeometry(.24,.12,.06)),iron2,r.head,0,.03,.12);
+  add(gc('xbPlate',()=>{const g=lathe([[.17,-.22],[.2,-.08],[.21,.06],[.17,.14],[.08,.17]],8);return g}),iron2,r.chest,0,-.06,.005);
+  for(const s of ['L','R']){const sg=s==='L'?1:-1;const pg=new THREE.Group();pg.position.set(sg*.18*.65,.02,0);pg.rotation.z=-sg*.4;r['clav'+s].add(pg);add(gc('xbPaul',()=>{const g=new THREE.SphereGeometry(.12,7,3,0,Math.PI*2,0,Math.PI/2);g.scale(1,.7,1.1);return g}),iron2,pg)}
+  const bc=add(gc('xbCase',()=>new THREE.BoxGeometry(.12,.3,.1)),M(0x3a2618),r.spine,-.2,.05,-.08);bc.rotation.z=.2;
+  for(const x of [-.03,0,.03])add(gc('xbBolt',()=>new THREE.CylinderGeometry(.008,.008,.12,3)),brass,bc,x,.2,0)}
  if(type==='shield'){recol(0x3a3c44);// 騎士の小盾を外し、同じ持ち方で大盾に替える
   const sh=r.handL.children.find(c=>c.isGroup&&c.children.length)||grp(r.handL,0,-.08,.02);[...sh.children].forEach(c=>sh.remove(c));
   add(gc('sgShield2',()=>{const q=new THREE.BoxGeometry(.8,.07,1.35);q.translate(0,-.05,-.1);return q}),M(0x6a1416),sh);
@@ -1892,17 +1927,21 @@ function makeEnemyModel(type){
   part(gc('mmLock',()=>new THREE.BoxGeometry(.12,.14,.04)),m.iron,lid,0,-.02,.63);
   eyes(lid,.05,.45,.15);
  }else if(type==='exec'){
-  d={thigh:.44,shin:.42,torso:.58,shoulder:.27,hipW:.12,up:.32,fore:.3,neck:.08};r=skeleton(d);
+  d={thigh:.44,shin:.42,torso:.58,shoulder:.36,hipW:.14,up:.34,fore:.32,neck:.0};r=skeleton(d);
   m={body:M(0x8a6a58),arm:M(0x7a5c4c),leg:M(0x2a2420),skin:M(0x7a5c4c),foot:M(0x1a1612),hood:M(0x141210,{side:DS}),leather:M(0x3a2618,{side:DS}),iron:M(0x3a3a3e,{metalness:.6,roughness:.4}),wood:M(0x4a3420),blade:M(0x9a9aa0,{metalness:.7,roughness:.3})};
-  addLimbs(r,d,m,{arm:.075,leg:.09});
-  part(gc('exTorso',()=>lathe([[0,0],[.2,0],[.27,.16],[.3,.36],[.3,.5],[.2,.6],[0,.62]],9)),m.body,r.spine);
-  part(gc('exApron',()=>new THREE.BoxGeometry(.34,.62,.02)),m.leather,r.spine,0,.02,.27);
-  part(gc('exBelt',()=>ring(.26,.03)),m.leather,r.spine,0,.1,0);
-  for(let k=0;k<10;k++){const a=k/10*Math.PI*2;const l=part(gc('exLink',()=>new THREE.TorusGeometry(.035,.012,4,8)),m.iron,r.spine,Math.sin(a)*.28,.16+Math.sin(a*3)*.02,Math.cos(a)*.28,false);l.rotation.set(0,a,k%2?Math.PI/2:0)}
+  addLimbs(r,d,m,{arm:.105,leg:.115});
+  /* 処刑人：樽のような胴、首はなく、肩の後ろに盛り上がった僧帽筋。墓掘りと体格で見分けられるようにする */
+  part(gc('exTorso2',()=>{const g=lathe([[0,0],[.25,0],[.34,.16],[.39,.36],[.4,.5],[.3,.6],[0,.62]],10);g.scale(1,1,.82);return g}),m.body,r.spine);
+  part(gc('exTrap',()=>{const g=new THREE.SphereGeometry(.26,8,5);g.scale(1.45,.55,.85);return g}),m.body,r.chest,0,.02,-.06);
+  part(gc('exApron2',()=>new THREE.BoxGeometry(.44,.64,.02)),m.leather,r.spine,0,.02,.32);
+  part(gc('exBelt2',()=>{const g=ring(.33,.035);g.scale(1,1,.84);return g}),m.leather,r.spine,0,.1,0);
+  for(let k=0;k<10;k++){const a=k/10*Math.PI*2;const l=part(gc('exLink',()=>new THREE.TorusGeometry(.035,.012,4,8)),m.iron,r.spine,Math.sin(a)*.35,.16+Math.sin(a*3)*.02,Math.cos(a)*.3,false);l.rotation.set(0,a,k%2?Math.PI/2:0)}
   for(let k=0;k<5;k++){const l=part(gc('exLink',()=>null),m.iron,r.foreL,0,-.05-k*.05,.06,false);l.rotation.set(0,k%2?Math.PI/2:0,0)}
-  part(gc('exHood',()=>{const g=new THREE.ConeGeometry(.2,.52,7);g.translate(0,.16,0);return g}),m.hood,r.head,0,.05,0);
-  part(gc('exCowl',()=>lathe([[.12,.0],[.22,-.06],[.3,-.16]],8)),m.hood,r.head,0,.02,0);
-  eyes(r.head,.12,.17,.05);
+  /* 頭巾：とがった帽子（墓掘り）ではなく、頭にかぶせた袋。先が後ろへ垂れ、肩まで覆う */
+  part(gc('exSack',()=>{const g=lathe([[0,.34],[.13,.33],[.2,.26],[.215,.1],[.2,-.04],[.17,-.1]],9);g.scale(1.05,1,1.08);return g}),m.hood,r.head,0,.02,0);
+  {const t=part(gc('exSackTip',()=>{const g=new THREE.ConeGeometry(.11,.34,6);g.translate(0,.17,0);return g}),m.hood,r.head,0,.27,-.1);t.rotation.x=-2.1}
+  part(gc('exCowl2',()=>lathe([[.15,.0],[.3,-.08],[.42,-.2]],9)),m.hood,r.head,0,.0,0);
+  eyes(r.head,.14,.2,.06);
   const sc=grp(r.handR,0,-.05,0);r.grip=grp(sc,0,.28,0);r.wtip=grp(sc,-.5,-1.6,0);r.wbase=grp(sc,0,-1.0,0);
   part(gc('exPole',()=>{const g=new THREE.CylinderGeometry(.03,.03,1.9,6);g.translate(0,-.55,0);return g}),m.wood,sc);
   part(gc('exBlade',()=>{const g=new THREE.TorusGeometry(.5,.06,3,12,Math.PI*.75);g.scale(1,1,.35);return g}),m.blade,sc,-.3,-1.45,0).rotation.set(0,0,-.4);
@@ -1951,7 +1990,9 @@ function makeEnemyModel(type){
   part(gc('knBelt',()=>ring(.2,.03)),m.trim,r.spine,0,.08,0);
   part(gc('knTabard',()=>new THREE.BoxGeometry(.24,.62,.02)),m.cloth,r.spine,0,.02,.21);
   part(gc('knFauld',()=>lathe([[.2,.06],[.25,-.12],[.27,-.24]],8)),m.leg,r.spine);
-  for(const s of ['L','R']){const p=part(gc('knPaul',()=>{const g=new THREE.SphereGeometry(.16,7,4,0,Math.PI*2,0,Math.PI/2);g.scale(1,.8,1.1);return g}),m.body,r['arm'+s],0,.02,0);p.rotation.z=s==='L'?-.35:.35}
+  for(const s of ['L','R']){/* 肩当て：肩の付け根に載せ、すくめる・前へ出す動きと一緒に動く。3枚重ねの板で肩の位置をはっきり見せる */const sg=s==='L'?1:-1,pg=grp(r['clav'+s],sg*d.shoulder*.65,.03,0);pg.rotation.z=-sg*.38;
+  part(gc('knPaul2',()=>{const g=new THREE.SphereGeometry(.17,8,4,0,Math.PI*2,0,Math.PI/2);g.scale(1,.75,1.12);return g}),m.body,pg,0,0,0);
+  for(let k=1;k<=2;k++){const l=part(gc('knLame'+k,()=>{const g=new THREE.SphereGeometry(.17-k*.012,8,2,0,Math.PI*2,Math.PI*.32,Math.PI*.18);g.scale(1.05,1,1.15);return g}),k===1?m.trim:m.body,pg,0,-.045*k,0);l.scale.y=1.4}}
   part(gc('knHelm',()=>lathe([[0,.33],[.11,.32],[.16,.25],[.165,.02],[.15,-.08],[0,-.08]],8)),m.body,r.head,0,.0,0);
   part(gc('knVisor',()=>new THREE.BoxGeometry(.22,.03,.03)),m.dark,r.head,0,.15,.15,false);
   part(gc('knRidge',()=>{const g=new THREE.CylinderGeometry(.13,.13,.035,10,1,false,-Math.PI/2,Math.PI);g.rotateZ(Math.PI/2);return g}),m.body,r.head,0,.27,0);
@@ -2001,7 +2042,7 @@ function addP(p,k,v){const o=p[k]||[0,0,0];p[k]=[o[0]+v[0],o[1]+v[1],o[2]+v[2]]}
 function walkP(p,ph,a,arms){const s=Math.sin(ph),c=Math.cos(ph);
  addP(p,'thighL',[-s*.7*a,0,0]);addP(p,'thighR',[s*.7*a,0,0]);addP(p,'shinL',[Math.max(0,-c)*.95*a,0,0]);addP(p,'shinR',[Math.max(0,c)*.95*a,0,0]);
  if(arms&1)addP(p,'armL',[s*.5*a,0,0]);if(arms&2)addP(p,'armR',[-s*.5*a,0,0])}
-function applyPose(r,p,k,lx){const kl=k>=.999?k:1-Math.pow(1-k,lx||.6);for(const n of RK){const g=r[n];if(!g)continue;const t=p[n]||Z3,kk=(n[0]==='f'||n[1]==='a'&&n[0]==='h')?kl:k;g.rotation.x+=(t[0]-g.rotation.x)*kk;g.rotation.y+=(t[1]-g.rotation.y)*kk;g.rotation.z+=(t[2]-g.rotation.z)*kk}}
+function applyPose(r,p,k,lx){const kl=k>=.999?k:1-Math.pow(1-k,lx||.6);for(const n of RK){const g=n==='chest'?(r.chestP||r.chest):r[n];if(!g)continue;const t=p[n]||Z3,kk=(n[0]==='f'||n[1]==='a'&&n[0]==='h')?kl:k;g.rotation.x+=(t[0]-g.rotation.x)*kk;g.rotation.y+=(t[1]-g.rotation.y)*kk;g.rotation.z+=(t[2]-g.rotation.z)*kk}}
 /* 両手持ち：左手を武器の柄へ伸ばす二関節IK */
 const _ikS=new THREE.Vector3(),_ikT=new THREE.Vector3(),_ikE=new THREE.Vector3(),_ikH=new THREE.Vector3(),_ikU=new THREE.Vector3(),_ikV=new THREE.Vector3(),_ikD=new THREE.Vector3(),_ikPo=new THREE.Vector3(),
  _ikQ=new THREE.Quaternion(),_ikM=new THREE.Quaternion(),_ikDN=new THREE.Vector3(0,-1,0);
@@ -3544,7 +3585,7 @@ function buildShrineBase(f){const s=f.g;while(s.children.length)s.remove(s.child
  if(f.demon==='legion')s.scale.setScalar(1.25);else s.scale.setScalar(1);
  f.anim=(dt,t)=>{for(const a of A)a(t,dt)}}
 function spawnEnemy(type,x,z,room){
- const d=DEF[type],res_=OWN_MODEL[type]?makeOwnModel(type):makeEnemyModel(EBASE[type]||type);if(EBASE[type]&&!OWN_MODEL[type])decorEnemy(type,res_);enrichEnemy(type,res_);const {g,mats,rig}=res_;level.add(g);
+ const d=DEF[type],res_=OWN_MODEL[type]?makeOwnModel(type):makeEnemyModel(EBASE[type]||type);if(EBASE[type]&&!OWN_MODEL[type])decorEnemy(type,res_);enrichEnemy(type,res_);splitTorso(res_.rig);const {g,mats,rig}=res_;level.add(g);
  const tm=new THREE.MeshBasicMaterial({color:0xb0402e,transparent:true,opacity:0,depthWrite:false});
  const circ=new THREE.Mesh(circGeo,tm);circ.position.y=.07;circ.visible=false;level.add(circ);
  const line=new THREE.Mesh(lineGeo,tm);line.position.y=.07;line.visible=false;level.add(line);
