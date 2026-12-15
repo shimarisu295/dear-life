@@ -5579,7 +5579,43 @@ function animSwX(h,d){const S=h.swX,t=G.time;if(S.ziz.visible)S.zzRib.rotation.y
  if(S.levi.visible)for(const q of S.drops){const u=(t*.45+q.userData.ph)%1;q.position.y=-.14-u*.86;q.scale.setScalar(u>.92?(1-u)*12:1)}
  if(S.legion.visible)for(const e of S.eyes){const b=Math.sin(t*1.3+e.userData.ph*3.1);e.scale.y=b>.94?.1:1;e.rotation.z=Math.sin(t*.7+e.userData.ph)*.3}
  if(S.ifrit.visible)for(const q of S.flames){const f=.7+Math.sin(t*13+q.userData.ph*2.3)*.25+Math.sin(t*29+q.userData.ph)*.12;q.scale.set(1,f,1);q.rotation.z=q.userData.sd*-1.2+Math.sin(t*7+q.userData.ph)*.2}}
-function setDemonLook(){const D=DEMONS[G.demon],H_=HERO;for(const o of H_.recolor){if(o.mt===H_.m.cloak)o.mt.emissive.setHex(D.col);else o.mt.emissive.setHex(new THREE.Color(D.emi).multiplyScalar(.6).getHex())}showSwX(H_,G.demon);H_.m.blade.emissive.setHex(D.col);H_.dm.color.setHex(D.dark);H_.dm.emissive.setHex(D.emi);H_.glow.color.setHex(D.glow);
+
+/* ===== マントの印：契約している悪魔の印を、マントの背中の中央（直径30cmほど）に描く。契約の瞬間に光って焼き付く ===== */
+function drawMark(x,id){x.lineCap='round';x.lineJoin='round';const C=(cx,cy,r)=>{x.beginPath();x.arc(cx,cy,r,0,7)},E=(cx,cy,rx,ry,a)=>{x.beginPath();x.ellipse(cx,cy,rx,ry,a||0,0,7)};
+ if(id==='ziz'){/* 広げた翼の紋：左右に羽根5枚、中央に一つ目。左の外側2枚は欠けている */x.fillStyle='#b8c4d0';
+  for(const sd of [-1,1])for(let i=0;i<5;i++){if(sd<0&&i>=3)continue;const a=(.45+i*.27)*sd,L=40-i*3;x.save();x.translate(50,58);x.rotate(a);E(0,-L/2-6,5.5,L/2);x.fill();x.restore()}
+  x.fillStyle='#e8f0ff';C(50,58,10);x.fill();x.fillStyle='#1a2430';C(50,58,4.5);x.fill()}
+ else if(id==='gamble'){/* 笑う仮面と泣く仮面が半分ずつ、金継ぎの割れ目 */x.save();x.beginPath();x.rect(0,0,50,100);x.clip();x.fillStyle='#d8d2c0';C(50,50,34);x.fill();x.restore();x.save();x.beginPath();x.rect(50,0,50,100);x.clip();x.fillStyle='#2e6a20';C(50,50,34);x.fill();x.restore();
+  x.strokeStyle='#1a1410';x.lineWidth=4;x.beginPath();x.arc(36,44,7,Math.PI*1.1,Math.PI*1.9);x.stroke();x.beginPath();x.arc(36,58,11,.2*Math.PI,.75*Math.PI);x.stroke();
+  x.strokeStyle='#c8f070';x.beginPath();x.arc(64,36,7,.15*Math.PI,.85*Math.PI);x.stroke();x.beginPath();x.arc(64,74,10,1.2*Math.PI,1.8*Math.PI);x.stroke();x.fillStyle='#c8f070';E(66,52,2.5,4.5);x.fill();
+  x.strokeStyle='#e0b040';x.lineWidth=4;x.beginPath();x.moveTo(50,14);x.lineTo(46,30);x.lineTo(54,44);x.lineTo(47,60);x.lineTo(53,74);x.lineTo(50,86);x.stroke()}
+ else if(id==='time'){/* 12の目盛りの円環と、逆向きに傾いた針1本 */x.strokeStyle='#f4d68a';x.lineWidth=6;C(50,50,36);x.stroke();x.lineWidth=3.5;for(let k=0;k<12;k++){const a=k/12*Math.PI*2;x.beginPath();x.moveTo(50+Math.sin(a)*27,50-Math.cos(a)*27);x.lineTo(50+Math.sin(a)*35,50-Math.cos(a)*35);x.stroke()}
+  x.lineWidth=5;const a=-Math.PI*.75;x.beginPath();x.moveTo(50,50);x.lineTo(50+Math.sin(a)*26,50-Math.cos(a)*26);x.stroke();x.fillStyle='#f4d68a';C(50,50,5);x.fill()}
+ else if(id==='levi'){/* 自分の尾を噛んで輪になった海蛇 */const a0=-Math.PI/2+.55;x.strokeStyle='#3fc7bc';x.lineWidth=11;x.beginPath();x.arc(50,50,32,a0,a0+Math.PI*2-.75);x.stroke();
+  x.strokeStyle='#7fe8dc';x.lineWidth=2;x.beginPath();x.arc(50,50,32,a0+.2,a0+Math.PI*2-.9);x.stroke();
+  const ha=a0-.12,hx=50+Math.cos(ha)*32,hy=50+Math.sin(ha)*32;x.fillStyle='#3fc7bc';x.save();x.translate(hx,hy);x.rotate(ha-Math.PI/2);E(0,-4,9,13);x.fill();x.fillStyle='#0a2226';C(-4,-8,2.2);x.fill();x.restore()}
+ else if(id==='legion'){/* 重なる5つの手形と、まわりを囲む縫い目 */x.strokeStyle='#c03848';x.lineWidth=3.5;x.setLineDash([6,5]);C(50,50,42);x.stroke();x.setLineDash([]);
+  for(let k=0;k<12;k++){const a=k/12*Math.PI*2,cx=50+Math.sin(a)*42,cy=50-Math.cos(a)*42;x.beginPath();x.moveTo(cx-3,cy-3);x.lineTo(cx+3,cy+3);x.moveTo(cx+3,cy-3);x.lineTo(cx-3,cy+3);x.stroke()}
+  const hand=(cx,cy,sc,rot,col)=>{x.save();x.translate(cx,cy);x.rotate(rot);x.scale(sc,sc);x.fillStyle=col;x.strokeStyle=col;E(0,4,9,11);x.fill();x.lineWidth=4.5;[[-7,-3,-9,-17],[-2.5,-6,-3,-21],[2.5,-6,3,-21],[7,-3,9,-16]].forEach(([a,b,c,d])=>{x.beginPath();x.moveTo(a,b);x.lineTo(c,d);x.stroke()});x.beginPath();x.moveTo(-8,6);x.lineTo(-17,-1);x.stroke();x.restore()};
+  hand(30,40,.8,-.5,'#a8283a');hand(70,38,.85,.4,'#a8283a');hand(35,70,.7,-.9,'#b83044');hand(68,70,.75,.8,'#b83044');hand(50,54,1.15,0,'#d23a4e')}
+ else if(id==='behemoth'){/* 大地のひび3本の上に、角のある獣の頭骨 */x.strokeStyle='#e07a2a';x.lineWidth=3.5;for(const pts of [[[50,94],[44,84],[48,76]],[[50,94],[30,88],[20,92],[10,86]],[[50,94],[70,88],[78,92],[90,84]]]){x.beginPath();x.moveTo(...pts[0]);for(const q of pts.slice(1))x.lineTo(...q);x.stroke()}
+  x.strokeStyle='#c8a878';x.lineWidth=7;x.beginPath();x.moveTo(36,30);x.quadraticCurveTo(14,26,12,8);x.stroke();x.beginPath();x.moveTo(64,30);x.quadraticCurveTo(86,26,88,8);x.stroke();
+  x.fillStyle='#c8a878';x.beginPath();x.moveTo(30,30);x.lineTo(70,30);x.lineTo(66,58);x.lineTo(58,72);x.lineTo(42,72);x.lineTo(34,58);x.closePath();x.fill();
+  x.fillStyle='#1a120a';E(41,44,6,5,.3);x.fill();E(59,44,6,5,-.3);x.fill();x.beginPath();x.moveTo(50,52);x.lineTo(47,60);x.lineTo(53,60);x.closePath();x.fill();for(let k=0;k<4;k++)x.fillRect(43+k*4,65,2,6)}
+ else if(id==='ifrit'){/* 焼き印の手形：縁が黒く焦げ、中は橙 */const shapes=c=>{x.fillStyle=c;x.strokeStyle=c;E(50,62,18,20);x.fill();x.lineWidth=9;[[38,48,33,22],[46,44,45,16],[54,44,56,17],[62,48,66,24]].forEach(([a,b,cx,d])=>{x.beginPath();x.moveTo(a,b);x.lineTo(cx,d);x.stroke()});x.beginPath();x.moveTo(33,64);x.lineTo(20,52);x.stroke()};
+  x.save();x.lineWidth=16;shapes('#0c0603');x.restore();x.save();shapes('#e8762e');x.restore();x.fillStyle='#ffb060';E(50,64,8,9);x.fill()}}
+let CLK=null;
+function cloakMark(id,a){const tx=HERO&&HERO.m&&HERO.m.cloak.map;if(!tx||!tx.image||!tx.image.getContext)return;const cv=tx.image,x=cv.getContext('2d');
+ if(!CLK){CLK=document.createElement('canvas');CLK.width=cv.width;CLK.height=cv.height;CLK.getContext('2d').drawImage(cv,0,0);tx.wrapS=THREE.RepeatWrapping}
+ x.drawImage(CLK,0,0);if(id&&id!=='none'&&a>0){/* 背中の中央は模様の左右の端にまたがるので、両端に半分ずつ描く */for(const cx of [0,cv.width]){x.save();x.globalAlpha=Math.min(1,a);x.translate(cx,80*cv.height/256);x.scale(.42*cv.width/256,.62*cv.height/256);x.translate(-50,-50);drawMark(x,id);x.restore()}}tx.needsUpdate=true}
+/* 契約の瞬間：背中に印が光って浮かび、0.8秒で布に染み込む */
+function cloakBurn(id){const D=DEMONS[id];if(!D||id==='none'||!HERO.r)return;cloakMark(id,0);
+ const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');x.scale(1.28,1.28);drawMark(x,id);x.globalCompositeOperation='source-in';x.fillStyle='#ffffff';x.fillRect(0,0,100,100);
+ const tex=new THREE.CanvasTexture(c),mat=new THREE.MeshBasicMaterial({map:tex,color:D.glow,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
+ const pl=new THREE.Mesh(gc('cmarkPl',()=>new THREE.PlaneGeometry(1,1)),mat);pl.scale.set(.34,.4,1);pl.position.set(0,-.2,-.33);pl.rotation.y=Math.PI;HERO.r.chest.add(pl);
+ tone(180,.5,'sawtooth',.04,90);noise(.4,.15,900,1,'bandpass');let last=-1;
+ cfx.push({t:0,dur:1.1,up:f=>{const k=f.t;mat.opacity=k<.25?k/.25*1.4:Math.max(0,1.4*(1-(k-.25)/.85));const st=Math.floor(k*12);if(st!==last){last=st;cloakMark(id,Math.min(1,k/.8))}},done:()=>{HERO.r.chest.remove(pl);mat.dispose();tex.dispose();cloakMark(G.demon,1)}})}
+function setDemonLook(){cloakMark(G.demon,1);const D=DEMONS[G.demon],H_=HERO;for(const o of H_.recolor){if(o.mt===H_.m.cloak)o.mt.emissive.setHex(D.col);else o.mt.emissive.setHex(new THREE.Color(D.emi).multiplyScalar(.6).getHex())}showSwX(H_,G.demon);H_.m.blade.emissive.setHex(D.col);H_.dm.color.setHex(D.dark);H_.dm.emissive.setHex(D.emi);H_.glow.color.setHex(D.glow);
  wisp.userData.m.material.emissive.setHex(D.col);wisp.userData.l.color.setHex(D.col);
  $('tint').style.background='radial-gradient(ellipse at center,transparent 35%,'+D.tint+' 120%)';
  $('gBar').style.background='linear-gradient('+hex(D.glow)+','+hex(D.col)+')';$('gBar').style.boxShadow='0 0 10px '+hex(D.col)+'88';
@@ -5693,7 +5729,7 @@ function showPact(f){const el=$('pact');if(!f){el.classList.remove('on');setPaus
 function acceptPact(){const f=G.pactF;if(!f||pv.anim)return;pv.anim={t:0,f};$('pact').classList.add('seal');SFX.seal();setTimeout(()=>babble(f.demon,6),300);
  $('pactGlow').style.background='radial-gradient(circle at 68% 48%,'+hex(DEMONS[f.demon].glow)+' 0%,'+hex(DEMONS[f.demon].col)+'aa 30%,transparent 70%)'}
 function finishPact(){const f=pv.anim.f;pv.anim=null;if(G.releaseT>0)endRelease();
- const old=G.demon;G.demon=f.demon;(G.usedDem=G.usedDem||[]).push(f.demon);later(.4,()=>DSND.call(f.demon));G.gauge=0;setDemonLook();
+ const old=G.demon;G.demon=f.demon;(G.usedDem=G.usedDem||[]).push(f.demon);later(.4,()=>DSND.call(f.demon));G.gauge=0;setDemonLook();cloakBurn(G.demon);
  if(old!=='none')burst(new V(f.x,1.5,f.z),DEMONS[old].col,36,3,5,1.1);f.used=true;f.demon=null;buildShrine(f);f.spot.i=0;lightT=0;
  const D=DEMONS[G.demon];showMsg(D.n+'と契約した。代償は'+D.costN,3);say(G.demon,'accept');burst(P.pos.clone().setY(1.2),D.col,30,4,4,.9);
  f.dismiss=true;G.pactF=null;showPact(null)}
