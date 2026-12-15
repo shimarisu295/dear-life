@@ -6912,7 +6912,7 @@ function renderPost(dt){if(SET.retro===0){renderer.render(scene,camera);return}i
  const lh=SET.q===0?216:SET.q===2?360:288,lw=Math.max(2,Math.round(lh*W/H));if(PP.main.width!==lw||PP.main.height!==lh)PP.main.setSize(lw,lh);
  renderer.setRenderTarget(PP.main);renderer.render(scene,camera);PP.fin.uniforms.t.value=PP.main.texture;PP.fin.uniforms.res.value.set(lw,lh);renderer.setRenderTarget(null);renderer.render(PP.scn,PP.cam)}
 /* ---------- 設定 ---------- */
-const SET={sfx:80,amb:80,bgm:70,shake:100,q:1,retro:1};try{Object.assign(SET,JSON.parse(localStorage.getItem('akuma_set')||'{}'))}catch(_){}
+const SET={sfx:80,amb:80,bgm:70,shake:100,q:1,retro:0};/* 表示は最初「なめらか」 */try{Object.assign(SET,JSON.parse(localStorage.getItem('akuma_set')||'{}'))}catch(_){}
 function applySet(){if(master)master.gain.value=SET.sfx/80;const sh=SET.q>0;if(renderer.shadowMap.enabled!==sh){renderer.shadowMap.enabled=sh;scene.traverse(o=>{if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.needsUpdate=true)})}const dpr=Math.min(devicePixelRatio,isTouch?1.5:2);renderer.setPixelRatio(SET.q===0?Math.min(1,dpr)*.75:SET.q===2?Math.min(devicePixelRatio,2.5):dpr);resize();
  $('vSfx').textContent=SET.sfx;$('vAmb').textContent=SET.amb;$('vBgm').textContent=SET.bgm;$('sBgm').value=SET.bgm;$('vShake').textContent=SET.shake;$('sSfx').value=SET.sfx;$('sAmb').value=SET.amb;$('sShake').value=SET.shake;
  for(const b of $('sQual').children)b.classList.toggle('on',+b.dataset.q===SET.q);for(const b of $('sRetro').children)b.classList.toggle('on',+b.dataset.r===SET.retro);try{localStorage.setItem('akuma_set',JSON.stringify(SET))}catch(_){}}
