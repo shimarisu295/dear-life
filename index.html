@@ -3499,21 +3499,28 @@ function updateDPerks(dt){
 function payDebt(){let n=0;for(const e of enemies)if(e.debt>0&&e.st!=='dead'){const d=e.debt*1.5;e.debt=0;if(e.debtM){e.g.remove(e.debtM);e.debtM=null}burst(e.pos.clone().setY(1.4),0xf0e6c0,24,5,4,.8);hitEnemy(e,d,{stagger:true,debtPay:true});n++}
  for(const e of enemies)if(e.debtM&&e.st==='dead'){e.g.remove(e.debtM);e.debtM=null}
  if(n){G.shake=.5;SFX.heavy();tone(900,.5,'sine',.1,220);showMsg('遅れてきた痛みが一度に襲いかかった',1.6)}}
-/* 門の前の報酬：大きく得る代わりに、必ず何かを失う */
+/* 門の前の報酬：主の遺品は得るだけ（失うものなし）。毎回まだ取っていない中から3つ並び、1つ選ぶ。同じ遺品は二度出ない。
+   悪魔の遺品だけは、強いけれど抑えきれない副作用が付く（悪魔の力は代償と引き換え） */
 const PERKS=[
- {id:'berserk',t:'狂戦士',d:'体力が減るほど攻撃が強くなる（瀕死で最大3倍）',c:'泉・霊薬・宝箱など、あらゆる回復が効かなくなる',run:()=>{G.bkLast=P.hp}},
- {id:'sutemi',t:'捨て身',d:'攻撃力が1.6倍になる',c:'最大体力が半分になる',run:()=>{P.maxHp=Math.max(20,Math.round(P.maxHp/2));P.hp=Math.min(P.hp,P.maxHp);G.bkLast=Math.min(G.bkLast??P.hp,P.hp)}}];
+ {id:'heart',t:'主の心臓',d:'最大体力が2割増える',run:()=>{const n=Math.round(P.maxHp*1.2),add=n-P.maxHp;P.maxHp=n;P.hp=Math.min(P.maxHp,P.hp+add)}},
+ {id:'sand',t:'錆びた砂時計',d:'寿命が3分増える',run:()=>{G.life+=180}},
+ {id:'blade',t:'研ぎ澄まされた刃',d:'攻撃力が1.15倍になる',run:()=>{}},
+ {id:'cloak',t:'古い外套',d:'受ける傷が1割減る',run:()=>{}},
+ {id:'fuel',t:'燃料の壺',d:'燃料の溜まりが2割速くなる',run:()=>{}},
+ {id:'bell',t:'祈りの鈴',d:'弾きの受付時間が少し長くなる',run:()=>{}},
+ {id:'boots',t:'旅人の靴',d:'回避の消耗が2割減る',run:()=>{}},
+ {id:'elixir',t:'予備の霊薬',d:'体力が4分の1を切ると、自動で飲んで半分回復する（階層ごとに1本）',run:()=>{G.elixUsed=false}}];
 function showReward(){if(G.zone>=ZONES.length-1&&!G.abyss){nextZone();return}G.rewardOpen=true;if(G.releaseT>0&&G.rampT<=0)endRelease();if(G.rampT>0)endRampage();
- const bx=dealCard('主の遺品','1つだけ選べる','斃れた主の遺品が、門の前に転がっている。手に取れば力になる。けれど、どれも何かを奪っていく。');
+ const bx=dealCard('主の遺品','1つだけ選べる','斃れた主の遺品が、門の前に転がっている。手に取れば、この先の旅の力になる。');
  const fin=()=>{G.rewardOpen=false;$('deal').classList.remove('on');setPaused();nextZone()};
  {const dp=DPERK[G.demon];if(dp&&!G.perks['dm_'+G.demon])dealBtn(bx,dp.t+'（'+DEMONS[G.demon].n+'の遺品・憑依中だけ） ― '+dp.d,'抑えきれないこと：'+dp.c,()=>{G.perks['dm_'+G.demon]=true;G.lostOrder.push('遺品：'+dp.t);SFX.pay();showMsg('「'+dp.t+'」を手にした。'+DEMONS[G.demon].n+'に体を預けたときだけ力が出る',2.6);fin()})}
- for(const o of PERKS.filter(o=>!G.perks[o.id]))dealBtn(bx,o.t+' ― '+o.d,'代わりに：'+o.c,()=>{G.perks[o.id]=true;o.run();G.lostOrder.push('遺品：'+o.t);SFX.pay();showMsg('「'+o.t+'」を手にした',2);fin()});
+ {const left=PERKS.filter(o=>!G.perks[o.id]).sort(()=>Math.random()-.5).slice(0,3);for(const o of left)dealBtn(bx,o.t+' ― '+o.d,'',()=>{G.perks[o.id]=true;o.run();G.lostOrder.push('遺品：'+o.t);SFX.heal();showMsg('「'+o.t+'」を手にした',2);fin()})}
  dealBtn(bx,'何も取らずに門をくぐる','体力が全快し、寿命が1分戻る',()=>{P.hp=P.maxHp;G.life+=60;SFX.heal();fin()});
  $('deal').classList.add('on');setPaused()}
 function zoneCard(Z,hold){const c=$('zoneCard');$('zcOrd').textContent=Z.ord;$('zcName').textContent=Z.n;$('zcSub').textContent=Z.sub;c.classList.add('show');
  setTimeout(()=>{c.classList.remove('show');setTimeout(()=>c.classList.remove('black','dim'),700)},hold||2600)}
 function nextZone(){if(G.trans||(!ZONES[G.zone+1]&&G.abyss==null))return;G.trans=true;if(G.releaseT>0)endRelease();SFX.seal();const c=$('zoneCard');c.classList.add('black');
- setTimeout(()=>{G.loveUsed=false;G.finUsed=false;if(G.abyss!=null){G.abyss++;G.zone=abyPick();abyRecord()}else G.zone++;G.exitF=null;G.trial=null;G.waterM=null;G.forceFlood=0;G.floodLv=0;G.quest=null;G.bossAwake=false;G.phase2=G.phase3=false;$('boss').style.display='none';$('bossBar').style.width='100%';$('bossGhost').style.width='100%';$('bossPostBar').style.width='0%';$('bossPost').classList.remove('brk');
+ setTimeout(()=>{G.loveUsed=false;G.finUsed=false;G.elixUsed=false;if(G.abyss!=null){G.abyss++;G.zone=abyPick();abyRecord()}else G.zone++;G.exitF=null;G.trial=null;G.waterM=null;G.forceFlood=0;G.floodLv=0;G.quest=null;G.bossAwake=false;G.phase2=G.phase3=false;$('boss').style.display='none';$('bossBar').style.width='100%';$('bossGhost').style.width='100%';$('bossPostBar').style.width='0%';$('bossPost').classList.remove('brk');
   buildLevel();updateFlow();P.hp=Math.min(P.maxHp,P.hp+P.maxHp*(G.emo.hope?.1:G.abyss?.25:.4));P.sta=100;P.st='idle';P.t=0;lightT=0;if(bigMap)toggleMap();
   zoneCard(Z_(),2800);setTimeout(()=>{G.trans=false;if(G.state==='play')showMsg(G.abyss?'深さ'+G.abyss+'。砂時計の落ちる速さが増していく':Z_().n+'の最奥、主の間を目指す',2.6)},1400)},900)}
 function abyRecord(){if(G.abyss>ABY_BEST){ABY_BEST=G.abyss;try{localStorage.setItem('dl_abyss_best',ABY_BEST)}catch(e){}}}
@@ -3766,7 +3773,7 @@ const SHOP=[
  {t:'地図の写し',d:'この地の地図がすべて見える',c:60,run:()=>{for(let k=0;k<explored.length;k++)if(grid[k])explored[k]=1}}];
 const mmss=t=>Math.floor(t/60)+'分'+(t%60?(t%60)+'秒':'');
 function dealCard(title,sub,txt){$('dealTitle').textContent=title;$('dealSub').textContent=sub;$('dealTxt').textContent=txt;const bx=$('dealBtns');bx.innerHTML='';return bx}
-function dealBtn(bx,t,small,fn,dis){const b=document.createElement('button');b.className='pbtn';{const k=t.indexOf(' ― ');if(k>0){const n=document.createElement('span');n.className='pn';n.textContent=t.slice(0,k);const d=document.createElement('span');d.className='pdx';d.textContent=t.slice(k+3);b.append(n,d)}else b.textContent=t}const sm=document.createElement('small');sm.textContent=small;b.append(sm);if(dis){b.disabled=true;b.style.opacity=.4}else b.addEventListener('click',fn);bx.append(b)}
+function dealBtn(bx,t,small,fn,dis){const b=document.createElement('button');b.className='pbtn';{const k=t.indexOf(' ― ');if(k>0){const n=document.createElement('span');n.className='pn';n.textContent=t.slice(0,k);const d=document.createElement('span');d.className='pdx';d.textContent=t.slice(k+3);b.append(n,d)}else b.textContent=t}if(small){const sm=document.createElement('small');sm.textContent=small;b.append(sm)}if(dis){b.disabled=true;b.style.opacity=.4}else b.addEventListener('click',fn);bx.append(b)}
 function dealLeave(bx,f){const no=document.createElement('button');no.className='pbtn ghost';no.textContent=LEAVE;no.addEventListener('click',()=>{f.dismiss=true;G.dealF=null;showDeal(null)});bx.append(no)}
 function showShop(f){if(!f.stock)f.stock=SHOP.slice().sort(()=>Math.random()-.5).slice(0,3);
  const bx=dealCard('行商人','','「金はもう、この国では何の役にも立たん。払いは寿命でいただく」');
@@ -4516,7 +4523,7 @@ const canSta=v=>P.sta>=v*.5;
 /* ---------- 代償 ---------- */
 /* 悪魔ゲージは「燃料」：剣で戦うと溜まり、悪魔の技で減る。技そのものには代償がない（代償は解放と締めの大技で払う）。
    正の値＝悪魔の力を使った分だけ減る、負の値＝溜まる。解放中の技は燃料を使わない */
-function addGauge(v){if(!(v>0&&G.releaseT>0))G.gauge=clamp(G.gauge-v,0,100);
+function addGauge(v){if(v<0&&G.perks&&G.perks.fuel)v*=1.2;if(!(v>0&&G.releaseT>0))G.gauge=clamp(G.gauge-v,0,100);
  if(v>0&&!(DEV.on&&DEV.noCost)){const was=G.heat||0;G.heat=Math.min(140,was+v);if(was<=70&&G.heat>70)showMsg(DEMONS[G.demon].n+'が昂っている。これ以上使うと、体を奪われるかもしれない',2.6);
   if(G.rampT<=0&&G.heat>70&&G.state==='play'&&Math.random()<(G.heat-70)/110)startRampage()}}
 /* 暴走：悪魔の力を使いすぎると、しばらく体を奪われる */
@@ -4561,7 +4568,7 @@ function renderSkills(){const ul=$('skills');ul.innerHTML='';
 
 /* ---------- 主人公の動き ---------- */
 function startAttack(n){if(!canSta(STA.atk)){SFX.tired();setSt('idle');return}useSta(STA.atk);setSt('attack');P.combo=n;P.queued=false;if(mv.len>.15)P.face=mv.ang}
-function startDodge(){if(!canSta(STA.dodge)){SFX.tired();return false}useSta(STA.dodge);
+function startDodge(){const dc=STA.dodge*(G.perks&&G.perks.boots?.8:1);if(!canSta(dc)){SFX.tired();return false}useSta(dc);
  /* 回避の型：入力なし＝後ろへ跳ぶ／敵に向かって横＝横へ跳ぶ／それ以外＝前転 */
  let foe=null,fd=6;for(const e of enemies){if(e.st==='dead'||e.st==='sleep'||e.sub)continue;const d=Math.hypot(e.pos.x-P.pos.x,e.pos.z-P.pos.z);if(d<fd){fd=d;foe=e}}
  P.dodgeKind='roll';P.dodgeSide=1;
@@ -4571,7 +4578,7 @@ function startDodge(){if(!canSta(STA.dodge)){SFX.tired();return false}useSta(STA
  else{P.dodgeDir=mv.ang;P.face=mv.ang}
 P.dodgeMul=(G.releaseT>0&&G.demon==='ziz'&&HERO.df>.45)?2:1;/* 解放ジズのロールは2倍の時間と距離 */setSt('dodge');P.iframe=Math.max(P.iframe,G.emo.fear?.14:.28);P.thrustQ=false;SFX.dodge(P.dodgeKind);return true}
 function startThrust(){if(!canSta(STA.thrust)){startAttack(1);return}useSta(STA.thrust);if(mv.len>.15)P.face=mv.ang;setSt('thrust');P.hitSet=new Set();SFX.swing();if(G.demon==='levi')lvSpear();lgEcho('thrust',35*rel())}
-const rel=()=>(G.releaseT>0?DEMONS[G.demon].rel*(G.chohan||1):1)*(G.swordMul||1)*(G.rampT>0?1.5:1)*(G.perks&&G.perks.sutemi?1.6:1)*(G.perks&&G.perks.berserk?1+2*clamp(1-P.hp/P.maxHp,0,1):1);
+const rel=()=>(G.releaseT>0?DEMONS[G.demon].rel*(G.chohan||1):1)*(G.swordMul||1)*(G.rampT>0?1.5:1)*(G.perks&&G.perks.sutemi?1.6:1)*(G.perks&&G.perks.blade?1.15:1)*(G.perks&&G.perks.berserk?1+2*clamp(1-P.hp/P.maxHp,0,1):1);
 const fsc=()=>HERO.r.root.scale.x;
 function meleeHit(range,arc,dmg,o){let n=0;for(const e of enemies){if(e.st==='dead')continue;const dx=e.pos.x-P.pos.x,dz=e.pos.z-P.pos.z;
  if(Math.hypot(dx,dz)>range*fsc()+e.rad)continue;if(Math.abs(angDiff(Math.atan2(dx,dz),P.face))>arc)continue;hitEnemy(e,dmg,o||{});n++;if(G.releaseT<=0&&G.demon!=='none'&&e.type!=='dummy')G.gauge=Math.min(100,G.gauge+(e.type==='boss'||e.zb?5:4.5));/* 剣で斬るほど、悪魔の燃料が溜まる */
@@ -5954,9 +5961,9 @@ function updLocket(dt){const m=HERO.r&&HERO.r.lkt&&HERO.r.lkt.children[0];if(!m)
 function hurtPlayer(dmg,src,parryable){if(src&&src.buffT>0)dmg*=1.5;
  if(P.st==='dead')return 'none';
  if(P.iframe>0)return 'miss';
- if(parryable&&P.st==='parry'&&P.t<.2){parryOk(src);return 'parry'}
+ if(parryable&&P.st==='parry'&&P.t<(G.perks&&G.perks.bell?.27:.2)){parryOk(src);return 'parry'}
  if(DEV.on&&DEV.god)return 'miss';
- dmg*=G.releaseT>0?.3:1;P.hp-=dmg;G.shake=.3;SFX.hurt();if(P.hp/P.maxHp<.5&&P.hp>0)later(.28,()=>heartBeat(.75));if(G.releaseT>0&&HERO.df>.45&&src)dmHurt(src);
+ dmg*=G.releaseT>0?.3:1;if(G.perks&&G.perks.cloak)dmg*=.9;P.hp-=dmg;if(G.perks&&G.perks.elixir&&!G.elixUsed&&P.hp>0&&P.hp<P.maxHp*.25){G.elixUsed=true;P.hp=Math.min(P.maxHp,P.hp+P.maxHp*.5);later(.3,()=>{SFX.heal();showMsg('予備の霊薬を飲んだ',1.4)})}G.shake=.3;SFX.hurt();if(P.hp/P.maxHp<.5&&P.hp>0)later(.28,()=>heartBeat(.75));if(G.releaseT>0&&HERO.df>.45&&src)dmHurt(src);
  const v=$('vig');v.style.opacity=1;setTimeout(()=>v.style.opacity=0,180);
  burst(P.pos.clone().setY(1.1),G.emo.anger?0x4a4a48:0x7a1c14,8,3,2,.5);if(dmg>=18){G.bigHitT=.35;muffle(.9);G.hitstop=Math.max(G.hitstop,.08)}
  const a=Math.atan2(P.pos.x-src.pos.x,P.pos.z-src.pos.z);P.kb.set(Math.sin(a)*6,0,Math.cos(a)*6);
