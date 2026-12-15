@@ -2106,7 +2106,7 @@ function buildHero(){
 }
 const HERO=buildHero();
 const wisp=new THREE.Group();
-{const m=new THREE.Mesh(new THREE.OctahedronGeometry(.18,0),new THREE.MeshStandardMaterial({color:0x2a1650,emissive:0x8a5cf0,emissiveIntensity:2,flatShading:true}));wisp.add(m);
+{const m=new THREE.Mesh(new THREE.OctahedronGeometry(.18,0),new THREE.MeshStandardMaterial({color:0x2a1650,emissive:0x8a5cf0,emissiveIntensity:2,flatShading:true}));wisp.add(m);m.visible=false;/* 浮かぶ結晶は出さない（マントの印があるため）。悪魔の色の淡い光だけ残す */
  const l=new THREE.PointLight(0x9b6bff,5,5,1.6);wisp.add(l);wisp.userData={m,l};scene.add(wisp)}
 
 /* ---------- 敵の見た目 ---------- */
