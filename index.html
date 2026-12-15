@@ -185,7 +185,7 @@ ul.sk li::before{content:'';display:inline-block;width:5px;height:5px;margin:0 7
 #boss{width:min(520px,46vw);top:12px}
 #boss b#bossName{font:400 clamp(16px,2vw,22px) 'Zen Antique',serif;letter-spacing:.22em;margin-bottom:6px;color:#f0e2c4;text-shadow:0 0 12px #ff5a1088,0 1px 4px #000}
 #boss .bar{height:12px;border-color:#c86a50aa}
-#bossPost{height:4px;margin:5px auto 0;width:62%;background:#0008;border:1px solid #d8c08a55;position:relative;overflow:hidden}
+#bossPost{display:none!important;height:4px;margin:5px auto 0;width:62%;background:#0008;border:1px solid #d8c08a55;position:relative;overflow:hidden}
 #bossPost i{position:absolute;left:50%;top:0;bottom:0;width:0;transform:translateX(-50%);background:linear-gradient(90deg,#b08a3a,#f4dc9a,#b08a3a);transition:width .12s}
 #bossPost.brk{border-color:#ffe6a8;box-shadow:0 0 10px #ffd27a}
 #bossPost.brk i{background:#fff4d0;animation:postBlink .35s infinite alternate}
@@ -5881,7 +5881,7 @@ function updatePlayer(dt){
  $('gold').style.opacity=p.iframe>0&&p.parryGlow>0?1:0;p.parryGlow=Math.max(0,(p.parryGlow||0)-dt);
  p.pos.addScaledVector(p.kb,dt);p.kb.multiplyScalar(Math.pow(.01,dt));
  if(p.st==='dead'){resolve(p.pos,.4*fsc());return}
- const canAct=!['dodge','stagger','thrust','heavy','cast','dive'].includes(p.st);
+ const canAct=!['dodge','stagger','thrust','heavy','cast','dive','finish'].includes(p.st);
  if(D.demon)p.demonPress=G.time;
  if(H.demon&&p.demonPress!==null&&G.releaseT>0&&G.time-p.demonPress>=.5){p.demonPress=null;if(canAct&&!(G.rampT>0))finisher()}
  if(H.demon&&p.demonPress!==null&&G.time-p.demonPress>=.7){p.demonPress=null;if(G.releaseT<=0&&canAct)startRelease()}
@@ -5890,13 +5890,15 @@ function updatePlayer(dt){
  switch(p.st){
   case 'idle':
    if(mv.len>.15){p.face=turnToward(p.face,mv.ang,16*dt);p.pos.x+=mv.x*5.4*spd*dt;p.pos.z+=mv.z*5.4*spd*dt}
-   if(D.atk&&!G.bhRush){if(knows('thrust')&&G.time-p.lastDodgeEnd<.3)startThrust();else startAttack(1)}
+   if(D.atk&&!G.bhRush&&finTarget())startFinish(finTarget());
+   else if(D.atk&&!G.bhRush){if(knows('thrust')&&G.time-p.lastDodgeEnd<.3)startThrust();else startAttack(1)}
    else if(D.dodge&&p.dodgeCd<=0)startDodge();
    else if(D.parry)setSt('parry');
    break;
   case 'attack':{const dur=p.combo===3?.46:.34,hitAt=p.combo===3?.18:.12;
    if(p.t<hitAt)moveDir(p,p.face,3*spd,dt);
    if(!p.hitDone&&p.t>=hitAt){p.hitDone=true;doSwing(p.combo);if(p.combo===3&&!knows('spin')){/* 叩き割りの着地：土煙と小さな揺れ */const q=p.pos.clone().add(new V(Math.sin(p.face)*1.5,.1,Math.cos(p.face)*1.5));burst(q,0xb8ab90,12,3.5,2.5,.5);gRing(q,.4,0xe8dcc0,.3,2.2);G.shake=Math.max(G.shake||0,.18)}}
+   if(D.atk&&finTarget()){startFinish(finTarget());break}
    if(D.atk&&p.t>.08)p.queued=true;
    if(D.dodge&&p.t>hitAt&&p.dodgeCd<=0){if(startDodge())break}
    if(D.parry&&p.t>hitAt){setSt('parry');break}
@@ -5919,6 +5921,12 @@ function updatePlayer(dt){
    moveDir(p,p.face,20*spd,dt);
    for(const e of enemies)if(e.st!=='dead'&&!p.hitSet.has(e)&&p.pos.distanceTo(e.pos)<1.5*fsc()+e.rad){p.hitSet.add(e);hitEnemy(e,35*rel(),{stagger:true})}
    if(p.t>=.26)setSt('idle');break;
+  case 'finish':{const e=p.finE;p.iframe=Math.max(p.iframe,.15);
+   if(e&&p.t<.4){/* 敵の正面へ踏み込む */p.face=Math.atan2(e.pos.x-p.pos.x,e.pos.z-p.pos.z);const tx=e.pos.x-Math.sin(p.face)*(e.rad+.8),tz=e.pos.z-Math.cos(p.face)*(e.rad+.8),k=Math.min(1,dt*9);p.pos.x+=(tx-p.pos.x)*k;p.pos.z+=(tz-p.pos.z)*k}
+   if(!p.hitDone&&p.t>=.46){p.hitDone=true;finStrike(e)}/* 手首が遅れて追いつき、刃が胴に向いた瞬間に刺さる */
+   if(!p.finOut&&p.t>=1.02){p.finOut=true;/* 剣を引き抜く */if(e){const q=e.pos.clone().setY(1*(e.sc||1));burst(q,0x3a1410,12,4,2,.5)}SFX.swing&&SFX.swing(3)}
+   if(p.t>=1.4){if(e&&e.st==='stagger'&&e.broken)e.t=Math.max(e.t,e.stagDur-.3);if(e)e.finLock=false;p.finE=null;setSt('idle')}
+   break}
   case 'parry':if(p.t>=.42)setSt('idle');break;
   case 'stagger':if(p.t>=.35)setSt('idle');break;
   case 'down':if(p.t>=.9)setSt('idle');break;
@@ -5960,7 +5968,7 @@ function updLocket(dt){const m=HERO.r&&HERO.r.lkt&&HERO.r.lkt.children[0];if(!m)
  m.material.emissive.setHex(lost?0x000000:0xffa850);m.material.emissiveIntensity=lost?0:G.locketF>0?2.5*G.locketF:used?.08:.35+Math.sin(G.time*2)*.1}
 function hurtPlayer(dmg,src,parryable){if(src&&src.buffT>0)dmg*=1.5;
  if(P.st==='dead')return 'none';
- if(P.iframe>0)return 'miss';
+ if(P.iframe>0||P.st==='finish')return 'miss';
  if(parryable&&P.st==='parry'&&P.t<(G.perks&&G.perks.bell?.27:.2)){parryOk(src);return 'parry'}
  if(DEV.on&&DEV.god)return 'miss';
  dmg*=G.releaseT>0?.3:1;if(G.perks&&G.perks.cloak)dmg*=.9;P.hp-=dmg;if(G.perks&&G.perks.elixir&&!G.elixUsed&&P.hp>0&&P.hp<P.maxHp*.25){G.elixUsed=true;P.hp=Math.min(P.maxHp,P.hp+P.maxHp*.5);later(.3,()=>{SFX.heal();showMsg('予備の霊薬を飲んだ',1.4)})}G.shake=.3;SFX.hurt();if(P.hp/P.maxHp<.5&&P.hp>0)later(.28,()=>heartBeat(.75));if(G.releaseT>0&&HERO.df>.45&&src)dmHurt(src);
@@ -5979,7 +5987,7 @@ function parryOk(src){
  if(G.demon==='time'){G.slowT=Math.max(G.slowT,2+tier()*.5);tone(600,.5,'sine',.06,150)}
  if(src.isProj)return;
  src.st='stagger';src.t=0;src.stagDur=src.type==='boss'?1.0:1.6;src.parried=true;hideTele(src);
- if(src.type==='boss'||src.zb)addPost(src,postMax(src)*.28);
+ if(postOK(src))addPost(src,1);
 }
 
 /* ---------- 敵 ---------- */
@@ -5988,12 +5996,23 @@ function wake(e){if(e.st!=='sleep')return;e.st='chase';e.t=0;e.cd=rand(.4,1.2);
  for(const o of enemies)if(o.st==='sleep'&&o.type!=='boss'&&o.pos.distanceTo(e.pos)<9&&lineClear(o.pos,e.pos)){o.st='chase';o.t=0;o.cd=rand(.6,1.6)}}
 const DEMON_DMG=1.35;/* 悪魔の力による傷は一律で強める */
 /* 体勢崩し（主のみ）：攻撃と弾きで体勢が削れ、満ちると膝をつく。その隙に「とどめの一撃」 */
-const postMax=e=>e.maxHp*.32;
-function addPost(e,v){if(!(e.type==='boss'||e.zb)||e.st==='dead'||e.broken)return;e.post=Math.min(postMax(e),(e.post||0)+v);e.postT=G.time;if(e.post>=postMax(e))breakPost(e)}
+const POSTBIG=new Set(['knight','shield','exec','guard','bell','treant']);/* 体勢崩しの対象：大型の敵と主 */
+const postOK=e=>e.type==='boss'||!!e.zb||POSTBIG.has(e.type);
+/* 目に見えない体勢：パリィか溜め斬りを当てるたびに1つ溜まり、大型は3つ・主は5つで片膝をつく */
+const postMax=e=>(e.type==='boss'||e.zb)?5:3;
+function addPost(e,v){if(!postOK(e)||e.sub||e.st==='dead'||e.st==='sleep'||e.broken)return;e.post=Math.min(postMax(e),(e.post||0)+v);e.postT=G.time;if(e.post>=postMax(e))breakPost(e)}
 function breakPost(e){e.broken=true;e.st='stagger';e.t=0;e.stagDur=2.6;e.parried=false;e.atk=null;hideTele(e);
- showMsg((e.zb?e.zb.name:NEMESIS)+'の体勢が崩れた ― とどめを',1.8);G.shake=Math.max(G.shake||0,.35);burst(e.pos.clone().setY(1.6),0xffe6a8,26,5,3,.7);gRing(e.pos,.6,0xffd27a,.5,3.5);
- SFX.heavy();tone(392,1.2,'sine',.06,392);tone(587,1.2,'sine',.04,587);$('bossPost').classList.add('brk')}
-function endPost(e){e.broken=false;e.post=0;$('bossPost').classList.remove('brk')}
+ G.shake=Math.max(G.shake||0,.25);burst(e.pos.clone().setY(.25),0xb8ab90,16,3,1.4,.6);SFX.heavy()}
+function endPost(e){e.broken=false;e.post=0;e.finLock=false}
+/* とどめ：片膝をついた敵の近くで攻撃ボタンを押すと、踏み込んで剣を突き立てる */
+function finTarget(){if(zzFly())return null;let b=null,bd=2.5;for(const e of enemies){if(!e.broken||e.st!=='stagger'||e.finLock)continue;const d=Math.hypot(e.pos.x-P.pos.x,e.pos.z-P.pos.z)-e.rad;if(d<bd){bd=d;b=e}}return b}
+function startFinish(e){setSt('finish');P.finE=e;P.finOut=false;P.queued=false;P.face=Math.atan2(e.pos.x-P.pos.x,e.pos.z-P.pos.z);P.iframe=Math.max(P.iframe,1.5);e.finLock=true;e.stagDur=Math.max(e.stagDur,e.t+1.9);SFX.swing&&SFX.swing('heavy')}
+function finStrike(e){if(!e||e.st==='dead')return;const q=e.pos.clone().setY(1.1*(e.sc||1));
+ G.hitstop=Math.max(G.hitstop,.22);G.shake=Math.max(G.shake||0,.55);cine(e.pos.clone().setY(1.2),4.5,1,.85,.25);
+ impactFx(q,0xfff0d0,2.2);burst(q,0x3a1410,26,5,3,.7);burst(q,0xfff0c0,14,7,2,.35);fxDecal&&fxDecal(e.pos,0x2a0a06,1.1,1.2);
+ SFX.heavy();tone(90,.6,'sawtooth',.08,45);noise(.35,.3,900,1.5,'lowpass');
+ const boss=e.type==='boss'||!!e.zb;hitEnemy(e,boss?e.maxHp*.15:e.hp+999,{stagger:true,debtPay:true,finK:true});
+ P.hp=Math.min(P.maxHp,P.hp+P.maxHp*.15);later(.25,()=>{SFX.heal&&SFX.heal();burst(P.pos.clone().setY(1),0xd8f0c8,10,1.5,2.5,.6)})}
 /* 盾を弾き飛ばす：溜め斬りが盾持ちに当たると、盾が宙を舞って床に転がる。拾い直すことはできない */
 function shieldOff(e,toP){const r=e.rig,sh=r.shield||r.handL.children.find(c=>c.isGroup&&c.children.length);if(!sh)return;e.noShield=true;
  e.g.updateMatrixWorld(true);level.attach(sh);const away=toP+Math.PI+rand(-.5,.5),sp=rand(3.2,4.4),v=new V(Math.sin(away)*sp,rand(4.2,5.2),Math.cos(away)*sp),spin=new V(rand(-9,9),rand(-6,6),rand(-9,9));
@@ -6017,8 +6036,7 @@ function hitEnemy(e,dmg,o){if(e.sub)return;if(o&&o.demon&&!o.debtPay)dmg*=DEMON_
  else{burst(e.pos.clone().setY(1.1),G.emo.anger?0x4a4a48:0x3a1410,4,3.5,2,.45);SFX.hit();if(!o.demon)hitFx(e,dmg)}
  if(e.st==='stagger'&&e.parried)dmg*=2;
  if(!o.debtPay&&e.cageT>0){e.cageDmg=(e.cageDmg||0)+dmg;dmg=0}else if(!o.debtPay&&G.releaseT>0&&G.demon==='time'&&G.perks&&G.perks.dm_time){e.debt=(e.debt||0)+dmg;dmg=0}
- if((e.type==='boss'||e.zb)&&!o.quiet&&!o.debtPay){if(e.broken){/* とどめの一撃 */dmg*=3;endPost(e);e.t=Math.max(e.t,e.stagDur-.35);G.hitstop=Math.max(G.hitstop,.25);cine(e.pos.clone().setY(1.3),5,1.1,.9,.2);const q=e.pos.clone().setY(1.4);impactFx(q,0xffffff,2.6);impactFx(q,0xffd27a,1.6);burst(q,0xfff0c0,30,8,3,.6);gRing(e.pos,.5,0xffffff,.45,4);SFX.heavy();SFX.parry();showMsg('とどめの一撃',1.2)}
-  else addPost(e,dmg*(o.demon?.35:.6)*((P.st==='heavy'||(P.st==='attack'&&P.combo===3))?1.5:1))}
+ if(postOK(e)&&!o.quiet&&!o.debtPay&&!o.demon&&o.guardBreak&&P.st==='heavy')addPost(e,1);
  /* 主の体力の区切り：どんな攻撃でも区切りで止まり、余った傷は捨てる。区切りに達すると形態が変わる */let phNext=false;if((e.type==='boss'||e.zb)&&e.gates){if(G.time<(e.phInvT||0))dmg=0;const gi=e.phase||0;if(gi<e.gates.length){const gh=e.maxHp*e.gates[gi];if(e.hp-dmg<=gh){dmg=Math.max(0,e.hp-gh);phNext=true}}}
  if(G.releaseT>0&&!o.fin&&!o.debtPay)G.relDealt=(G.relDealt||0)+Math.max(0,Math.min(dmg,e.hp));/* 解放中に与えた傷が、締めの大技の力になる */
  e.hp-=dmg;if(phNext)later(.05,()=>bossPhase(e));if(!o.quiet){e.flash=.12;{/* 太刀筋に合わせた反応 */const big_=e.zb||e.type==='boss'||e.type==='treant',st_=P.st,k_=o.demon?'back':st_==='thrust'?'back':(st_==='heavy'||(st_==='attack'&&P.combo===3))?'buckle':'twist';e.hr={t:0,dur:k_==='buckle'?.45:.32,k:k_,s:(st_==='attack'&&P.combo===2)?-1:1,amp:Math.min(1,.45+dmg/40)*(big_?.4:1)}}G.hitstop=Math.max(G.hitstop,o.demon?.04:dmg>=30?.1:.065);
@@ -6198,7 +6216,8 @@ function updateEnemy(e,dt){
  const fv=e.flash>0?1:0;if(fv||e.wasFlash){for(const mt of e.mats){mt.emissive.setHex(fv?0xffffff:(mt.userData.emi||0));mt.emissiveIntensity=fv?.8:(mt.userData.emiI||0)}e.wasFlash=fv}
  if(!fv){const bw=e.st==='wind'&&e.atk&&isBig(e.atk,e);if(bw||e.glowing){const k=bw?(.55+.45*Math.sin(G.time*24))*clamp(e.t/e.atk.wind,.25,1):0,col=e.atk&&e.atk.parry===false?0xff6a10:0xff2a1a;for(const mt of e.mats){mt.emissive.setHex(bw?col:(mt.userData.emi||0));mt.emissiveIntensity=bw?k*1.1:(mt.userData.emiI||0)}e.glowing=bw}}
  if(e.type==='boss'||e.zb){const w=Math.max(0,e.hp/e.maxHp*100)+'%';$('bossBar').style.width=w;$('bossGhost').style.width=w;
-  if(!e.broken&&e.post>0&&G.time-(e.postT||0)>2.5)e.post=Math.max(0,e.post-postMax(e)*.07*dt);$('bossPostBar').style.width=(e.broken?100:(e.post||0)/postMax(e)*100)+'%'}
+}
+ if(e.post>0&&!e.broken&&G.time-(e.postT||0)>3)e.post=Math.max(0,e.post-.25*dt);
  if(e.zbRing)e.zbRing.rotation.z+=dt;if(e.zbCenser&&e.st!=='dead')e.zbCenser.rotation.x=Math.sin(G.time*2.2)*.5;if(e.zbFlames&&e.st!=='dead')e.zbFlames.forEach((q,k)=>{q.scale.set(1,.75+Math.sin(G.time*13+k*1.9)*.25+Math.random()*.1,1)});if(e.zbOrbit&&e.st!=='dead')e.zbOrbit.rotation.y+=dt*1.6;if(e.zbEmber&&e.st!=='sleep'&&e.st!=='dead'&&Math.random()<dt*8)burst(e.pos.clone().setY(rand(.8,2.4)),0xff7a2a,1,.6,1.2,.9);
 }
 
@@ -6615,6 +6634,14 @@ const HEAVY_K=[
  [.13,eIn3,{clavR:[0,.35,.12],armR:[-1.25,-.1,0],foreR:[-.05,0,0],handR:[-.1,0,0],clavL:[0,-.35,-.12],armL:[-.6,-.5,.1],foreL:[-.4,0,0],chest:[.3,0,0],spine:[.55,0,0],head:[-.7,0,0],thighL:[-1,0,0],thighR:[.62,0,0],shinR:[.85,0,0],shinL:[.25,0,0],crouch:.32,lunge:.3}],
  [.3,eOut3,{clavR:[0,.3,.12],armR:[-1.2,-.1,0],foreR:[-.3,0,0],handR:[-.3,0,0],clavL:[0,-.3,-.1],armL:[-.6,-.45,.1],foreL:[-.4,0,0],chest:[.28,0,0],spine:[.5,0,0],head:[-.65,0,0],thighL:[-.95,0,0],thighR:[.6,0,0],shinR:[.8,0,0],shinL:[.25,0,0],crouch:.29,lunge:.28}],
  [.5,eIO3,{clavR:[0,0,0],armR:[-.6,0,-.05],foreR:[-.8,0,0],handR:[-.1,0,0],clavL:[0,0,0],armL:[0,0,.2],foreL:[-.45,0,0],chest:[.05,0,0],spine:[.15,0,0],head:[-.1,0,0],thighL:[-.3,0,0],thighR:[.2,0,0],shinR:[.2,0,0],shinL:[0,0,0],crouch:.06,lunge:.05}]];
+/* とどめ：剣を両手で腰だめに引き絞り、膝をついた敵の胴へ体ごと突き刺し、ひねって引き抜く（当たりは0.42秒） */
+const FINISH_K=[
+ [0,eOut3,{armR:[-.6,0,-.05],foreR:[-.9,0,0],handR:[0,0,0],armL:[-.3,0,.2],foreL:[-.6,0,0],spine:[.15,0,0],crouch:.05,lunge:0}],
+ [.3,eOut3,{clavR:[0,-.4,-.05],armR:[.35,.2,0],foreR:[-1.9,0,0],handR:[-.6,0,0],clavL:[0,-.25,0],armL:[-.2,-.5,.3],foreL:[-1.6,0,0],chest:[0,-.4,0],spine:[.2,-.3,0],head:[-.1,.55,0],thighL:[-.6,0,0],shinL:[.3,0,0],thighR:[.4,0,0],shinR:[.6,0,0],crouch:.2,lunge:.1}],
+ [.42,eIn3,{clavR:[0,.35,0],armR:[-1.5,-.05,0],foreR:[-.05,0,0],handR:[-.75,.3,0],clavL:[0,.15,0],armL:[-1.3,-.45,.1],foreL:[-.2,0,0],chest:[.16,.3,0],spine:[.3,.18,0],head:[-.33,-.2,0],thighL:[-1,0,0],shinL:[.5,0,0],thighR:[.7,0,0],shinR:[1.2,0,0],crouch:.25,lunge:.35}],
+ [.82,eLin,{clavR:[0,.35,0],armR:[-1.5,-.05,0],foreR:[-.1,0,0],handR:[-.75,.4,0],clavL:[0,.15,0],armL:[-1.3,-.45,.1],foreL:[-.25,0,0],chest:[.18,.35,0],spine:[.32,.2,0],head:[-.35,-.25,0],thighL:[-1,0,0],shinL:[.5,0,0],thighR:[.7,0,0],shinR:[1.2,0,0],crouch:.27,lunge:.33}],
+ [1.08,eOut3,{clavR:[0,-.2,0],armR:[-.5,.35,0],foreR:[-1.3,0,0],handR:[.2,0,0],clavL:[0,0,0],armL:[-.3,0,.4],foreL:[-.5,0,0],chest:[0,-.25,0],spine:[.05,-.3,0],head:[0,.3,0],thighL:[-.4,0,0],shinL:[.3,0,0],thighR:[.45,0,0],shinR:[.6,0,0],crouch:.12,lunge:-.08}],
+ [1.4,eIO3,{armR:[-.45,0,-.05],foreR:[-.95,0,0],handR:[-.15,0,0],armL:[.05,0,.12],foreL:[-.35,0,0],spine:[.05,0,0],crouch:0,lunge:0}]];
 /* 突進突き：肘を引き絞り、体ごと一直線に突く */
 const THRUST_K=[
  [0,eOut3,{clavR:[0,-.35,-.05],armR:[.35,.15,0],foreR:[-1.85,0,0],handR:[-.15,0,0],chest:[0,-.35,0],spine:[.15,-.2,0],head:[0,.55,0],clavL:[0,-.2,0],armL:[-.7,0,.4],foreL:[-.9,0,0],thighL:[-.4,0,0],thighR:[.3,0,0],crouch:.14,lunge:-.04}],
@@ -6638,6 +6665,7 @@ function animatePlayer(dt){
    else{/* 前転：腰を軸に一回転 */const a=(1-Math.cos(clamp((q-.04)/.92,0,1)*Math.PI))*Math.PI;pz.hips=[a,0,0];pz.spine=[.9*s,0,0];pz.head=[.5*s,0,0];pz.thighL=pz.thighR=[-1.7*s,0,0];pz.shinL=pz.shinR=[2.1*s,0,0];pz.armL=[-1.2*s,0,.3];/* 剣は体に沿わせて抱え込み、転がる間は目立たせない */const tk=Math.min(1,s*2.5),tq=tk*tk*(3-2*tk);pz.armR=[-.3-1.3*tq,0,-.15];pz.foreR=[-.95-1.05*tq,0,0];pz.handR=[-2.5*tq,0,0];crouch=.5*s}
    break}
   case 'thrust':{k=p.t<.03?1-Math.pow(1e-5,dt):1;const S=kfPose(pz,p.t,THRUST_K);crouch=S.crouch;lunge=S.lunge;break}
+  case 'finish':{k=p.t<.03?1-Math.pow(1e-5,dt):1;const S=kfPose(pz,p.t,FINISH_K);crouch=S.crouch;lunge=S.lunge;break}
   case 'parry':pz.armR=[-1.35,.85,0];pz.foreR=[-1,0,0];pz.handR=[.3,0,0];pz.armL=[-1,-.3,0];pz.foreL=[-.8,0,0];pz.spine=[-.12,-.2,0];pz.thighL=[-.3,0,0];pz.thighR=[.25,0,0];k=1-Math.pow(1e-6,dt);
    if(P.clashT>0){/* 弾いた瞬間、相手の刃を外へ払いのける */const c=P.clashT/.32,u=1-c;pz.armR=[-1.6-.2*u,.85-1.7*u,0];pz.foreR=[-1+.7*u,0,0];pz.handR=[.3-.4*u,0,0];pz.spine=[-.18,-.2-.35*u,0];pz.thighL=[-.45,0,0];pz.thighR=[.35,0,0];pz.shinR=[.35,0,0];crouch=.08}break;
   case 'stagger':{/* 攻撃が来た向きへ体が弾かれる */const hr=P.hitRel||0,f=Math.cos(hr),sd=Math.sin(hr),e_=Math.pow(1-clamp(p.t/.35,0,1),1.5);k=p.t<.05?1-Math.pow(1e-6,dt):k;
@@ -6665,7 +6693,7 @@ function animatePlayer(dt){
   if(t>end||!['cast','idle'].includes(p.st))HERO.cA=null;else{const legs=p.st==='cast',tmp={};for(const n in pz)tmp[n]=pz[n];const S=kfPose(tmp,t,K);
    for(const n in tmp){if(!legs&&/^(thigh|shin|hips)/.test(n))continue;pz[n]=tmp[n]}if(legs&&S.crouch)crouch=Math.max(crouch,S.crouch);k=1}}
  applyPose(r,pz,k);
- {const two=(p.st==='charge'||p.st==='heavy'||(p.st==='attack'&&p.combo===3&&!knows('spin')))&&!(DEMONS[G.demon].hideSword&&HERO.df>.5);HERO.ikW=clamp((HERO.ikW||0)+(two?dt*14:-dt*8),0,1);const w=HERO.ikW;gripIK(r,r.grip,w*w*(3-2*w),[.8,-.5,.15])}
+ {const two=(p.st==='charge'||p.st==='heavy'||(p.st==='finish'&&p.t>.2&&p.t<1)||(p.st==='attack'&&p.combo===3&&!knows('spin')))&&!(DEMONS[G.demon].hideSword&&HERO.df>.5);HERO.ikW=clamp((HERO.ikW||0)+(two?dt*14:-dt*8),0,1);const w=HERO.ikW;gripIK(r,r.grip,w*w*(3-2*w),[.8,-.5,.15])}
  const H_=HERO,on=G.releaseT>0&&P.st!=='dead';H_.df=clamp(H_.df+(on?dt/.35:-dt/.5),0,1);const df=H_.df,ef=df*df*(3-2*df);
  const D=DEMONS[G.demon],dark=new THREE.Color(D.dark);for(const o of H_.recolor){o.mt.color.lerpColors(o.c,dark,ef*.75);if(o.mt!==H_.m.cloak)o.mt.emissiveIntensity=ef*.2}
  H_.lantern.color.setHex(ef>.5?D.lamp:0xffb070);H_.lantern.intensity=22-8*ef;
