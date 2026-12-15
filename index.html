@@ -390,17 +390,19 @@ function audioOn(){try{if(!AC){AC=new (window.AudioContext||window.webkitAudioCo
   const len=Math.floor(AC.sampleRate*2.2),ir=AC.createBuffer(2,len,AC.sampleRate);for(let c=0;c<2;c++){const d=ir.getChannelData(c);for(let i=0;i<len;i++){const u=i/len;d[i]=(Math.random()*2-1)*Math.pow(1-u,3.2)*(i<AC.sampleRate*.012?0:1)}}
   const cv=AC.createConvolver();cv.buffer=ir;REV.in=AC.createGain();REV.send=AC.createGain();REV.send.gain.value=.2;master.connect(REV.send);REV.send.connect(REV.in);REV.in.connect(cv);const ro=AC.createGain();ro.gain.value=.55;cv.connect(ro);ro.connect(muff)}
  if(AC.state==='suspended')AC.resume()}catch(_){AC=null}}
-function tone(f,d,type,v,f2){if(!AC)return;const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);
+/* 同時に鳴る音の数を絞る（スマホで音が割れたり重くなったりしないように）：混んでいるときは小さな音から省く */
+const VOX={n:0};function voxFull(v){if(VOX.n>=80||(VOX.n>=56&&v<.06))return true;VOX.n++;return false}const voxEnd=()=>{VOX.n=Math.max(0,VOX.n-1)};
+function tone(f,d,type,v,f2){if(!AC||voxFull(v))return;const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.onended=voxEnd;o.type=type||'sine';o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);
  g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(master);o.start(t);o.stop(t+d+.02)}
 let nbuf=null;
-function noise(d,v,fc,q,type){if(!AC)return;if(!nbuf){nbuf=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const c=nbuf.getChannelData(0);for(let i=0;i<c.length;i++)c[i]=Math.random()*2-1}
- const t=AC.currentTime,s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();s.buffer=nbuf;f.type=type||'bandpass';f.frequency.value=fc;f.Q.value=q||1;
+function noise(d,v,fc,q,type){if(!AC||voxFull(v))return;if(!nbuf){nbuf=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const c=nbuf.getChannelData(0);for(let i=0;i<c.length;i++)c[i]=Math.random()*2-1}
+ const t=AC.currentTime,s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();s.buffer=nbuf;s.onended=voxEnd;f.type=type||'bandpass';f.frequency.value=fc;f.Q.value=q||1;
  g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);s.connect(f);f.connect(g);g.connect(master);s.start(t,Math.random()*.5);s.stop(t+d+.02)}
 /* 時刻指定つきの音（音楽・重ねた効果音用） */
-function tAt(t,f,d,type,v,f2,dest,atk){if(!AC)return;const o=AC.createOscillator(),g=AC.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);
+function tAt(t,f,d,type,v,f2,dest,atk){if(!AC||voxFull(v))return;const o=AC.createOscillator(),g=AC.createGain();o.onended=voxEnd;o.type=type||'sine';o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);
  g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+(atk||.005));g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(dest||master);o.start(t);o.stop(t+d+.05);return o}
-function nAt(t,d,v,fc,q,type,dest,fc2){if(!AC)return;if(!nbuf){nbuf=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const c=nbuf.getChannelData(0);for(let i=0;i<c.length;i++)c[i]=Math.random()*2-1}
- const s_=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();s_.buffer=nbuf;f.type=type||'bandpass';f.frequency.setValueAtTime(fc,t);if(fc2)f.frequency.exponentialRampToValueAtTime(fc2,t+d);f.Q.value=q||1;
+function nAt(t,d,v,fc,q,type,dest,fc2){if(!AC||voxFull(v))return;if(!nbuf){nbuf=AC.createBuffer(1,AC.sampleRate,AC.sampleRate);const c=nbuf.getChannelData(0);for(let i=0;i<c.length;i++)c[i]=Math.random()*2-1}
+ const s_=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();s_.buffer=nbuf;s_.onended=voxEnd;f.type=type||'bandpass';f.frequency.setValueAtTime(fc,t);if(fc2)f.frequency.exponentialRampToValueAtTime(fc2,t+d);f.Q.value=q||1;
  g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+.004);g.gain.exponentialRampToValueAtTime(.0001,t+d);s_.connect(f);f.connect(g);g.connect(dest||master);s_.start(t,Math.random()*.5);s_.stop(t+d+.05)}
 const NOW=()=>AC?AC.currentTime:0;
 const SFX={
@@ -450,7 +452,11 @@ const SFX={
 /* ---------- 戦いの音楽：敵が起きると太鼓と弦が入り、倒し切ると静かに引く（ニ短調 i–VI–iv–V） ---------- */
 const MUS={on:false,g:null,act:false,want:0,next:0,step:0,calm:0,stingT:-9,wasC:false};
 const MUS_ROOT=[73.42,58.27,49,55],MUS_CH=[[293.66,349.23,440],[233.08,293.66,349.23],[196,233.08,293.66],[220,277.18,329.63]];
-function musStart(){if(!AC||MUS.on)return;MUS.on=true;MUS.g=AC.createGain();MUS.g.gain.value=0;MUS.g.connect(muff);MUS.bus=AC.createGain();MUS.bus.connect(MUS.g);
+/* 大技の瞬間はBGMを少し下げて、技の音を前に出す */
+function duck(lv,hold){if(!AC||!MUS.dk)return;const t=AC.currentTime,g=MUS.dk.gain;g.cancelScheduledValues(t);g.setValueAtTime(g.value,t);g.setTargetAtTime(lv,t,.03);g.setTargetAtTime(1,t+hold,.35)}
+/* 心音：体力が3割を切るか、寿命が残り5分を切ると鳴り始め、少ないほど速く強くなる */
+const HB={t:0};function heartBeat(v){if(!AC)return;const t=NOW();tAt(t,62,.17,'sine',.5*v,38);nAt(t,.09,.2*v,140,1,'lowpass');tAt(t+.21,55,.15,'sine',.34*v,36);nAt(t+.21,.07,.13*v,130,1,'lowpass')}
+function musStart(){if(!AC||MUS.on)return;MUS.on=true;MUS.g=AC.createGain();MUS.g.gain.value=0;MUS.dk=AC.createGain();MUS.g.connect(MUS.dk);MUS.dk.connect(muff);MUS.bus=AC.createGain();MUS.bus.connect(MUS.g);
  MUS.rv=AC.createGain();MUS.rv.gain.value=.5;MUS.bus.connect(MUS.rv);if(REV.in)MUS.rv.connect(REV.in);MUS.next=AC.currentTime+.1}
 function musDrum(t,v,f0){tAt(t,f0||105,.5,'sine',v,40,MUS.bus);nAt(t,.12,v*.5,170,1,'lowpass',MUS.bus)}
 function musRim(t,v){nAt(t,.06,v,950,4,'bandpass',MUS.bus)}
@@ -530,6 +536,8 @@ function ambUpdate(dt){if(!AMB.on)return;const want=(G.state!=='play'?.07:G.boss
  const Z=Z_(),A=SET.amb/80,play=G.state==='play'&&!G.paused,t=AC.currentTime;
  if(REV.send)REV.send.gain.setTargetAtTime(Z.cath?.42:Z.cata?.26:Z.cstl?.24:.12,t,1);
  {let c=false;if(play){if(G.bossAwake||G.releaseT>0)c=true;else for(const e of enemies){if(e.st==='dead'||e.st==='sleep'||e.sub)continue;if(Math.hypot(e.pos.x-P.pos.x,e.pos.z-P.pos.z)<18){c=true;break}}}musUpdate(dt,c,!!G.bossAwake)}
+ {const hr=P.hp/P.maxHp,lf=G.life;let iv=0;if(play&&P.st!=='dead'){if(hr<.3)iv=.55+hr/.3*.4;if(lf<300){const li=.6+lf/300*.5;iv=iv?Math.min(iv,li):li}}
+  if(iv){HB.t-=dt;if(HB.t<=0){HB.t=iv;heartBeat(hr<.15||lf<120?1:.7)}}else HB.t=Math.min(HB.t,.3)}
  // 地帯ごとの音の床：墓所は低い風、大聖堂は水音、森は炎のはぜる音、王城は吹き抜ける風
  if(AMB.nf){const L=Z.cata?[180,.9,.018,60]:Z.cath?[520,.6,.03,180]:Z.ash?[1500,.5,.022,500]:[700,1.4,.03,420];AMB.nf.frequency.setTargetAtTime(L[0],t,1);AMB.nf.Q.setTargetAtTime(L[1],t,1);AMB.ng.gain.setTargetAtTime(play?L[2]*A:L[2]*A*.4,t,1);AMB.nlg.gain.setTargetAtTime(L[3],t,1)}
  if(!play)return;AMB.dripT-=dt;AMB.evT=(AMB.evT??4)-dt;const ev=v=>{const q=SET.amb/80;return v*q};
@@ -4684,7 +4692,7 @@ const FUELC={ziz:[16,20],gamble:[20,18],time:[25,22],levi:[20,16],legion:[20,18]
 function fuelOk(s){if(G.releaseT>0||G.demon==='none'||(DEV.on&&DEV.noCost))return true;let c=(FUELC[G.demon]||[20,20])[s===2?1:0];if(G.demon==='ziz'&&s===1&&dpOn('ziz'))c=0;if(G.gauge>=c)return true;
  if(!G.fuelMsgT||G.time-G.fuelMsgT>1.2){G.fuelMsgT=G.time;showMsg('悪魔の燃料が足りない。剣で戦えば溜まる',1.3);tone(150,.18,'triangle',.05,110);const w=$('gWrap');if(w){w.classList.remove('need');void w.offsetWidth;w.classList.add('need')}}return false}
 function castDemon(moving){if(dmLocked())return;if(G.demon!=='none'&&!fuelOk(moving))return;if(G.demon==='none'){if(!G.noneMsgT||G.time-G.noneMsgT>3){G.noneMsgT=G.time;showMsg('まだどの悪魔とも契約していない。契約の祭壇を探そう',1.8)}return}
- {const K=(CAST_K[G.demon]||{})[moving===1?1:2];HERO.cA=K?{t0:G.time,K}:null}TAP[G.demon](moving)}
+ {const K=(CAST_K[G.demon]||{})[moving===1?1:2];HERO.cA=K?{t0:G.time,K}:null}duck(G.releaseT>0?.45:.6,G.releaseT>0?.9:.6);TAP[G.demon](moving)}
 /* ---------- 技を使う瞬間の体（悪魔・技ごと）：一瞬の溜め → 振り抜き（0.1〜0.2秒）→ 余韻。技の効果が出る瞬間と体の決めを近づける ---------- */
 const CAST_K={
  ziz:{/* 急降下：低くかがみ、翼（両腕）を後ろへ引いてから振り上げて跳ぶ */
@@ -4946,7 +4954,7 @@ function fxGamble(p,face,S,a,b,zoro){const g=fxRoot(p,face),dm=fxM(g,new THREE.M
 const FIN={ziz:'天裂く羽嵐',levi:'大海嘯',behemoth:'天地鳴動',ifrit:'劫火',legion:'千手の葬列',time:'時間遡行',gamble:'賽は投げられた'};
 function finHit(e,dmg,o){if(!e||e.st==='dead')return;if(e.st==='sleep')wake(e);hitEnemy(e,dmg,Object.assign({demon:true,stagger:true,fin:true},o||{}))}
 const FIN_NEED=260,finCharge=()=>finFree()?1:clamp((G.relDealt||0)/(FIN_NEED*Math.max(1,G.power||1)),0,1);
-function finisher(){const id=G.demon,D=DEMONS[id];if(!FIN[id]||G.finT||G.releaseT<.5||G.relCam)return;if(G.finUsed&&!finFree()){showMsg('この階層では、もう奥義は出せない',1.6);tone(180,.25,'triangle',.05,120);return}
+function finisher(){const id=G.demon,D=DEMONS[id];if(!FIN[id]||G.finT||G.releaseT<.5||G.relCam)return;if(G.finUsed&&!finFree()){showMsg('この階層では、もう奥義は出せない',1.6);tone(180,.25,'triangle',.05,120);return}duck(.25,2.6);
  /* 力は残り時間ではなく、解放中に与えた傷で決まる（戦ってから撃つほど強い） */const kk=finCharge(),pw=(50+150*kk)*G.power,p=P.pos.clone(),f0=P.face,S=fsc(),A=()=>enemies.filter(e=>e.st!=='dead'&&!e.sub&&Math.hypot(e.pos.x-p.x,e.pos.z-p.z)<13+e.rad);
  const ET={ziz:2.4,levi:2.3,behemoth:2.1,ifrit:1.7,legion:1.9,time:1.4,gamble:1.9}[id],CW={ziz:[10.5,6,2.2],levi:[11.5,6.5,2.6],behemoth:[11.5,8,1],ifrit:[11.5,6.5,2.8],legion:[10.5,8.5,.5],time:[8.5,4,3.1],gamble:[9.5,6,1]}[id],CC={ziz:[7.8,1.1,3.1],levi:[8.2,.8,3.2],behemoth:[9.5,1.2,3.6],ifrit:[10.5,1,5],legion:[7.5,2.6,1.2],time:[8,1.4,3.4],gamble:[8.5,1.8,1.8]}[id];
  /* 溜めの0.9秒は時を止め、カメラは専用の動きで寄る */later(ET+.3,()=>{if(G.state==='play')payment()});/* 締めの大技の代償 */G.finT=1;G.finUsed=!finFree();G.finId=(G.finId||0)+1;G.relCam={t:0,dur:.9,fin:true};G.finCam={t:0,dur:Math.max(ET+.45,2.5),x:p.x,z:p.z,face:f0,s:(((G.yaw-f0)%(2*Math.PI)+3*Math.PI)%(2*Math.PI)-Math.PI)>=0?1:-1,sc:S,cd:CC[0],ch:CC[1],cly:CC[2],wd:CW[0],wh:CW[1],wly:CW[2]};
@@ -5404,7 +5412,7 @@ function hurtPlayer(dmg,src,parryable){if(src&&src.buffT>0)dmg*=1.5;
  if(P.iframe>0)return 'miss';
  if(parryable&&P.st==='parry'&&P.t<.2){parryOk(src);return 'parry'}
  if(DEV.on&&DEV.god)return 'miss';
- dmg*=G.releaseT>0?.3:1;P.hp-=dmg;G.shake=.3;SFX.hurt();if(G.releaseT>0&&HERO.df>.45&&src)dmHurt(src);
+ dmg*=G.releaseT>0?.3:1;P.hp-=dmg;G.shake=.3;SFX.hurt();if(P.hp/P.maxHp<.5&&P.hp>0)later(.28,()=>heartBeat(.75));if(G.releaseT>0&&HERO.df>.45&&src)dmHurt(src);
  const v=$('vig');v.style.opacity=1;setTimeout(()=>v.style.opacity=0,180);
  burst(P.pos.clone().setY(1.1),G.emo.anger?0x4a4a48:0x7a1c14,8,3,2,.5);if(dmg>=18){G.bigHitT=.35;muffle(.9);G.hitstop=Math.max(G.hitstop,.08)}
  const a=Math.atan2(P.pos.x-src.pos.x,P.pos.z-src.pos.z);P.kb.set(Math.sin(a)*6,0,Math.cos(a)*6);
