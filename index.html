@@ -4626,23 +4626,36 @@ function bhRockArmor(){const lv=level,g=new THREE.Group();lv.add(g);const mat=ne
      burst(P.pos.clone().setY(1),0x8a7458,18,4,3,.6);tone(110,.3,'sawtooth',.05,60);noise(.3,.2,700,1,'lowpass');f.t=f.dur-1.1}}
    else{for(const o of vel){o.v.y-=16*rd;o.r.position.addScaledVector(o.v,rd);if(o.r.position.y<.1){o.r.position.y=.1;o.v.set(o.v.x*.5,Math.abs(o.v.y)*.25,o.v.z*.5)}o.r.rotation.x+=o.w*rd}mat.opacity=lav.opacity=Math.min(1,(f.dur-f.t)/.5)}},
   done:()=>{lv.remove(g);for(const r of rocks)lv.remove(r);mat.dispose();lav.dispose()}})}
-function ifHand(e){const lv=level,g=new THREE.Group();lv.add(g);
+function ifHand(e){const lv=level,g=new THREE.Group();lv.add(g);/* 解放中：ヒーローの肩から伸びる巨大な炎の腕（上腕・肘・前腕・手首）と、二節の指を持つ手 */
  const mo=new THREE.MeshBasicMaterial({color:0xff5a10,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}),mi=new THREE.MeshBasicMaterial({color:0xffd070,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false});
- const sph=gc('ifHS',()=>new THREE.SphereGeometry(1,8,6)),cone=gc('ifHC',()=>{const q=new THREE.ConeGeometry(1,1,5);q.rotateX(Math.PI/2);q.translate(0,0,.5);return q});
- const palm=new THREE.Mesh(sph,mo);palm.scale.set(.36,.13,.4);g.add(palm);const pi=new THREE.Mesh(sph,mi);pi.scale.set(.22,.08,.25);g.add(pi);
- const fgs=[];for(let i=0;i<5;i++){const th=i===4,fg=new THREE.Group();fg.position.set(th?.34:-.27+i*.18,0,th?.02:.3);fg.rotation.y=th?-1.1:(i-1.5)*.08;g.add(fg);
-  const c1=new THREE.Mesh(cone,mo);c1.scale.set(.08,.08,th?.45:.6);fg.add(c1);const c2=new THREE.Mesh(cone,mi);c2.scale.set(.04,.04,th?.35:.48);fg.add(c2);fgs.push(fg)}
- const arm=new THREE.Mesh(gc('ifHA',()=>{const q=new THREE.CylinderGeometry(.16,.3,1,7,1,true);q.rotateX(Math.PI/2);q.translate(0,0,.5);return q}),mo);lv.add(arm);
- const s_=1.6*(e.sc||1);let fling=null;tone(200,.35,'sawtooth',.05,500);fxLight(e.pos,0xff6a1a,40,.6,10);
- cfx.push({t:0,dur:.8,up:(f,rd)=>{const t=f.t,fl=1+Math.sin(t*40)*.05;
-   if(t<.38){const hp=new V(e.pos.x,1.25*(e.sc||1)+.45,e.pos.z);g.position.copy(hp);g.rotation.set(0,Math.atan2(e.pos.x-P.pos.x,e.pos.z-P.pos.z),0);
-    const op=Math.min(1,t/.08);mo.opacity=.85*op;mi.opacity=.9*op;const cu=.15+1.05*Math.min(1,t/.2);fgs.forEach((q,i)=>q.rotation.x=i===4?cu*.6:cu);
-    const sh=new V(P.pos.x,1.25*fsc(),P.pos.z),L=sh.distanceTo(hp);arm.position.copy(sh);arm.lookAt(hp);arm.scale.set(fl,fl,L);if(Math.random()<.7)burst(hp.clone(),Math.random()<.5?0xff8a3a:0xffd070,2,1.5,2,.4)}
-   else{if(!fling){fling=g.position.clone();burst(fling.clone(),0xffd070,16,4,3,.5)}const k=(t-.38)/.42;fgs.forEach((q,i)=>q.rotation.x=1.2-k*1.6);g.position.set(fling.x+Math.sin(P.face)*k*3,fling.y+k*.8,fling.z+Math.cos(P.face)*k*3);
-    mo.opacity=.85*(1-k);mi.opacity=.9*(1-k);arm.scale.set(fl*(1-k),fl*(1-k),Math.max(.01,arm.scale.z*(1-rd*8)))}
-   g.scale.setScalar(s_*fl)},
-  done:()=>{lv.remove(g);lv.remove(arm);mo.dispose();mi.dispose()}})}
-
+ const sph=gc('ifHS',()=>new THREE.SphereGeometry(1,8,6)),cyl=gc('ifHCy',()=>{const q=new THREE.CylinderGeometry(.78,1,1,8,1);q.rotateX(Math.PI/2);q.translate(0,0,.5);return q}),tip=gc('ifHC',()=>{const q=new THREE.ConeGeometry(1,1,6);q.rotateX(Math.PI/2);q.translate(0,0,.5);return q});
+ const seg=(m,a,b,r)=>{m.position.copy(a);m.lookAt(b);m.scale.set(r,r,Math.max(.01,a.distanceTo(b)))};
+ /* 手：甲・手のひら・指の付け根の節 */
+ const palm=new THREE.Mesh(sph,mo);palm.scale.set(.42,.15,.44);g.add(palm);const pi=new THREE.Mesh(sph,mi);pi.scale.set(.26,.09,.28);g.add(pi);
+ const wr=new THREE.Mesh(sph,mo);wr.position.set(0,.02,-.42);wr.scale.set(.3,.17,.24);g.add(wr);
+ const fgs=[];for(let i=0;i<5;i++){const th=i===4,fg=new THREE.Group();fg.position.set(th?.4:-.3+i*.2,0,th?-.08:.36);fg.rotation.y=th?-1.05:(i-1.5)*.1;g.add(fg);
+  const L1=th?.3:i===0?.28:.34,L2=th?.24:i===0?.22:.28,r=th?.085:.075;
+  const kn=new THREE.Mesh(sph,mo);kn.scale.setScalar(r*1.15);fg.add(kn);
+  const p1=new THREE.Mesh(cyl,mo);p1.scale.set(r,r,L1);fg.add(p1);const c1=new THREE.Mesh(cyl,mi);c1.scale.set(r*.45,r*.45,L1);fg.add(c1);
+  const f2=new THREE.Group();f2.position.z=L1;fg.add(f2);const j2=new THREE.Mesh(sph,mo);j2.scale.setScalar(r*.95);f2.add(j2);
+  const p2=new THREE.Mesh(tip,mo);p2.scale.set(r*.85,r*.85,L2);f2.add(p2);const c2=new THREE.Mesh(tip,mi);c2.scale.set(r*.4,r*.4,L2*.85);f2.add(c2);fgs.push({fg,f2,th})}
+ /* 腕：上腕・肘・前腕（外側の炎と内側の芯） */
+ const up=new THREE.Mesh(cyl,mo),upI=new THREE.Mesh(cyl,mi),fo=new THREE.Mesh(cyl,mo),foI=new THREE.Mesh(cyl,mi),elb=new THREE.Mesh(sph,mo),sho=new THREE.Mesh(sph,mo);lv.add(up,upI,fo,foI,elb,sho);
+ const parts=[g,up,upI,fo,foI,elb,sho];
+ const s_=2.6*(e.sc||1);let fling=null,lastW=null;tone(200,.35,'sawtooth',.05,500);later(.05,()=>noise(.4,.2,600,1,'lowpass'));fxLight(e.pos,0xff6a1a,50,.7,12);
+ cfx.push({t:0,dur:.85,up:(f,rd)=>{const t=f.t,fl=1+Math.sin(t*40)*.05,sc=fsc();let hp;
+   if(t<.38){hp=new V(e.pos.x,1.25*(e.sc||1)+.7,e.pos.z);g.position.copy(hp);g.rotation.set(0,Math.atan2(e.pos.x-P.pos.x,e.pos.z-P.pos.z),0);
+    const op=Math.min(1,t/.08);mo.opacity=.85*op;mi.opacity=.9*op;const cu=.1+.85*Math.min(1,t/.2);fgs.forEach(q=>{q.fg.rotation.x=q.th?cu*.5:cu*.8;q.f2.rotation.x=q.th?cu*.5:cu*1.1});
+    if(Math.random()<.8)burst(hp.clone(),Math.random()<.5?0xff8a3a:0xffd070,2,1.5,2,.4)}
+   else{if(!fling){fling=g.position.clone();burst(fling.clone(),0xffd070,20,5,3,.5);fxRays(fling.clone().setY(0),0xffb060,8,2,.3,true)}const k=(t-.38)/.47;fgs.forEach(q=>{q.fg.rotation.x=.8-k*1.3;q.f2.rotation.x=1.1-k*1.4});g.position.set(fling.x+Math.sin(P.face)*k*3,fling.y+k*.8,fling.z+Math.cos(P.face)*k*3);hp=g.position.clone();
+    mo.opacity=.85*(1-k);mi.opacity=.9*(1-k)}
+   g.scale.setScalar(s_*fl);
+   /* 肩はヒーローの右肩、肘は肩と手首の間で上と外へ張り出す */
+   const fa=P.face,rx=Math.cos(fa),rz=-Math.sin(fa),S=new V(P.pos.x-rx*.25*sc,1.45*sc,P.pos.z-rz*.25*sc);
+   const W=g.localToWorld(new V(0,.02,-.5)),L=S.distanceTo(W),E=S.clone().lerp(W,.48);E.y+=Math.max(.6,L*.32);E.x-=rx*L*.12;E.z-=rz*L*.12;
+   const ar=.42*(e.sc||1)*fl*(t<.38?1:Math.max(.05,1-(t-.38)/.3));seg(up,S,E,ar);seg(upI,S,E,ar*.45);seg(fo,E,W,ar*.88);seg(foI,E,W,ar*.4);elb.position.copy(E);elb.scale.setScalar(ar*1.05);sho.position.copy(S);sho.scale.setScalar(ar*1.1);
+   if(Math.random()<.5)burst(E.clone(),0xff8a3a,1,1,2,.4)},
+  done:()=>{for(const q of parts)lv.remove(q);mo.dispose();mi.dispose()}})}
 const TAP={
  ziz(s){setSt('cast');if(s===1){zzDive(aimPt(9.5,.8));if(!dpOn('ziz'))addGauge(16)}else{zzRain(aimPt(9,.7));addGauge(20)}},
  gamble(s){setSt('cast');if(s===1){if(relFx('gamble'))gbMask();gbDice();addGauge(20)}else if(gbCoin()!==false)addGauge(18)},
