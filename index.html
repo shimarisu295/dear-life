@@ -4575,7 +4575,50 @@ const FIN_LOCK=20;
 const FUELC={ziz:[16,20],gamble:[20,18],time:[25,22],levi:[20,16],legion:[20,18],behemoth:[20,16],ifrit:[22,18]};
 function fuelOk(s){if(G.releaseT>0||G.demon==='none'||(DEV.on&&DEV.noCost))return true;let c=(FUELC[G.demon]||[20,20])[s===2?1:0];if(G.demon==='ziz'&&s===1&&dpOn('ziz'))c=0;if(G.gauge>=c)return true;
  if(!G.fuelMsgT||G.time-G.fuelMsgT>1.2){G.fuelMsgT=G.time;showMsg('悪魔の燃料が足りない。剣で戦えば溜まる',1.3);tone(150,.18,'triangle',.05,110);const w=$('gWrap');if(w){w.classList.remove('need');void w.offsetWidth;w.classList.add('need')}}return false}
-function castDemon(moving){if(dmLocked())return;if(G.demon!=='none'&&!fuelOk(moving))return;if(G.demon==='none'){if(!G.noneMsgT||G.time-G.noneMsgT>3){G.noneMsgT=G.time;showMsg('まだどの悪魔とも契約していない。契約の祭壇を探そう',1.8)}return}TAP[G.demon](moving)}
+function castDemon(moving){if(dmLocked())return;if(G.demon!=='none'&&!fuelOk(moving))return;if(G.demon==='none'){if(!G.noneMsgT||G.time-G.noneMsgT>3){G.noneMsgT=G.time;showMsg('まだどの悪魔とも契約していない。契約の祭壇を探そう',1.8)}return}
+ {const K=(CAST_K[G.demon]||{})[moving===1?1:2];HERO.cA=K?{t0:G.time,K}:null}TAP[G.demon](moving)}
+/* ---------- 技を使う瞬間の体（悪魔・技ごと）：一瞬の溜め → 振り抜き（0.1〜0.2秒）→ 余韻。技の効果が出る瞬間と体の決めを近づける ---------- */
+const CAST_K={
+ ziz:{/* 急降下：低くかがみ、翼（両腕）を後ろへ引いてから振り上げて跳ぶ */
+  1:[[0,eOut3,{}],[.1,eOut3,{crouch:.25,spine:[.4,0,0],head:[-.25,0,0],armL:[.6,0,.5],armR:[.6,0,-.5],foreL:[-.3,0,0],foreR:[-.3,0,0],thighL:[-.8,0,0],thighR:[-.8,0,0],shinL:[1,0,0],shinR:[1,0,0]}],
+   [.22,eIn3,{crouch:0,spine:[-.2,0,0],head:[-.3,0,0],armL:[-2.8,0,.3],armR:[-2.8,0,-.3],foreL:[-.2,0,0],foreR:[-.2,0,0],thighL:[-.3,0,0],thighR:[.1,0,0],shinL:[.4,0,0],shinR:[.2,0,0]}],[.48,eIO3,{}]],
+  /* 羽の雨：両腕を胸の前で交差させてから、上へ大きく振り開いて羽を撒く */
+  2:[[0,eOut3,{}],[.1,eOut3,{crouch:.1,spine:[.25,0,0],armL:[-.7,-.6,.2],armR:[-.7,.6,-.2],foreL:[-.9,0,0],foreR:[-.9,0,0],clavL:[0,-.2,0],clavR:[0,.2,0]}],
+   [.22,eIn3,{spine:[-.25,0,0],chest:[-.15,0,0],head:[-.45,0,0],armL:[-2.6,.4,.9],armR:[-2.6,-.4,-.9],foreL:[-.1,0,0],foreR:[-.1,0,0],clavL:[0,.2,.3],clavR:[0,-.2,-.3]}],[.5,eIO3,{}]]},
+ gamble:{/* サイコロ：右手を後ろへ下げてから、下から放り上げ、目で追う */
+  1:[[0,eOut3,{}],[.1,eOut3,{crouch:.1,spine:[.15,0,0],chest:[0,-.25,0],armR:[.5,0,-.1],foreR:[-.4,0,0],handR:[.3,0,0],head:[.15,.2,0]}],
+   [.2,eIn3,{spine:[-.05,0,0],chest:[0,.15,0],armR:[-1.9,.2,0],foreR:[-.1,0,0],handR:[-.4,0,0],head:[-.45,0,0],clavR:[0,.2,-.15]}],[.42,eOut3,{armR:[-1.4,.1,0],head:[-.35,0,0]}],[.58,eIO3,{}]],
+  /* コイン：左の親指で弾き上げ、見上げて、右手で左の甲に押さえる */
+  2:[[0,eOut3,{}],[.08,eOut3,{armL:[-1,-.3,.2],foreL:[-1.3,0,0],handL:[.3,0,0],head:[.25,0,0]}],[.16,eIn3,{armL:[-1.3,-.2,.2],foreL:[-1.6,0,0],handL:[-.5,0,0],head:[-.5,0,0]}],
+   [.36,eOut3,{armL:[-1,-.4,.2],foreL:[-1.4,0,0],handL:[0,0,0],armR:[-.9,.55,0],foreR:[-1.4,0,0],head:[.3,0,0],spine:[.12,0,0]}],[.58,eIO3,{}]]},
+ time:{/* 巻き戻し：懐中時計を顔の前に掲げ、竜頭をひねる */
+  1:[[0,eOut3,{}],[.12,eOut3,{armL:[-1.9,-.35,.1],foreL:[-1.4,0,0],handL:[0,0,0],head:[.1,.1,0],chest:[0,.15,0]}],[.3,eIO3,{armL:[-1.95,-.35,.1],foreL:[-1.45,0,0],handL:[0,0,1.3],head:[.12,.1,0]}],[.52,eIO3,{}]],
+  /* 時の檻：鎚を頭上へ振りかぶり、床へ振り下ろす */
+  2:[[0,eOut3,{}],[.1,eOut3,{armR:[-2.9,0,-.1],foreR:[-1,0,0],clavR:[0,-.1,-.3],spine:[-.2,0,0],chest:[-.15,0,0],head:[.2,0,0]}],
+   [.2,eIn3,{armR:[-.7,0,0],foreR:[-.1,0,0],clavR:[0,.35,.12],spine:[.55,0,0],chest:[.2,0,0],head:[-.35,0,0],crouch:.25,thighL:[-.7,0,0],shinL:[.6,0,0]}],[.52,eIO3,{}]]},
+ levi:{/* 大渦：両腕で水をかき回すように大きく回す */
+  1:[[0,eOut3,{}],[.08,eOut3,{armL:[-1.3,-.6,.3],armR:[-1.3,.6,-.3],foreL:[-.4,0,0],foreR:[-.4,0,0]}],[.18,eLin,{armL:[-1.5,.3,.8],armR:[-1.1,-.3,-.2],chest:[0,.4,0],spine:[.1,.15,0]}],
+   [.28,eLin,{armL:[-1.1,.6,.2],armR:[-1.5,-.3,-.8],chest:[0,-.4,0],spine:[.1,-.15,0]}],[.38,eOut3,{armL:[-1.3,-.2,.6],armR:[-1.3,.2,-.6],chest:[0,0,0]}],[.55,eIO3,{}]]},
+ legion:{/* 腕の群れ：背を丸めて腕を抱え込み、背中から弾けるように両腕を振り開く */
+  1:[[0,eOut3,{}],[.1,eOut3,{crouch:.2,spine:[.6,0,0],head:[.25,0,0],armL:[.3,0,.3],armR:[.3,0,-.3],foreL:[-1.6,0,0],foreR:[-1.6,0,0],clavL:[0,.3,0],clavR:[0,-.3,0]}],
+   [.2,eIn3,{crouch:0,spine:[-.15,0,0],chest:[-.2,0,0],head:[-.3,0,0],armL:[-1.2,0,1.3],armR:[-1.2,0,-1.3],foreL:[-.1,0,0],foreR:[-.1,0,0],clavL:[0,-.25,.2],clavR:[0,.25,-.2]}],[.55,eIO3,{}]],
+  /* 肉の壁：かがんで両手を床につき、押し上げる */
+  2:[[0,eOut3,{}],[.12,eOut3,{crouch:.55,spine:[.9,0,0],head:[-.4,0,0],armL:[-1.2,0,.2],armR:[-1.2,0,-.2],foreL:[0,0,0],foreR:[0,0,0],thighL:[-1.3,0,0],thighR:[-1.3,0,0],shinL:[1.6,0,0],shinR:[1.6,0,0]}],
+   [.24,eLin,{crouch:.55,spine:[.95,0,0],armL:[-1.15,0,.2],armR:[-1.15,0,-.2],thighL:[-1.3,0,0],thighR:[-1.3,0,0],shinL:[1.6,0,0],shinR:[1.6,0,0]}],
+   [.38,eIn3,{crouch:.1,spine:[.15,0,0],head:[-.2,0,0],armL:[-2.3,0,.3],armR:[-2.3,0,-.3],foreL:[-.1,0,0],foreR:[-.1,0,0],thighL:[-.3,0,0],thighR:[-.3,0,0],shinL:[.3,0,0],shinR:[.3,0,0]}],[.6,eIO3,{}]]},
+ behemoth:{/* 地割れ：右膝を高く上げ、両拳を振りかぶってから、踏み下ろしと同時に両拳を叩きつける */
+  1:[[0,eOut3,{}],[.12,eOut3,{thighR:[-1.5,0,0],shinR:[1.4,0,0],armL:[-2.5,0,.3],armR:[-2.5,0,-.3],foreL:[-1.2,0,0],foreR:[-1.2,0,0],spine:[-.15,0,0],clavL:[0,.1,.25],clavR:[0,-.1,-.25]}],
+   [.2,eIn3,{thighR:[-.2,0,0],shinR:[.3,0,0],thighL:[-.6,0,0],shinL:[.7,0,0],crouch:.3,armL:[-.6,0,.2],armR:[-.6,0,-.2],foreL:[-.1,0,0],foreR:[-.1,0,0],spine:[.7,0,0],head:[-.3,0,0],clavL:[0,-.3,-.1],clavR:[0,.3,.1]}],[.55,eIO3,{}]],
+  /* 突進：頭を下げ、肩を前へ入れて踏み出す（その後は突進の動きが引き継ぐ） */
+  2:[[0,eOut3,{}],[.12,eOut3,{crouch:.2,spine:[.5,0,0],head:[.3,0,0],clavL:[0,-.3,0],clavR:[0,.3,0],armL:[-.3,0,.3],armR:[-.3,0,-.3],thighL:[-.8,0,0],shinL:[.7,0,0]}],[.3,eIO3,{}]]},
+ ifrit:{/* 業火：右拳を振りかぶり、床へ打ち込んでから前へ振り抜く */
+  1:[[0,eOut3,{}],[.1,eOut3,{armR:[-2.6,0,-.2],foreR:[-1.2,0,0],clavR:[0,-.1,-.3],spine:[-.2,0,0],chest:[0,-.2,0]}],
+   [.18,eIn3,{armR:[-.5,0,0],foreR:[0,0,0],clavR:[0,.35,.1],spine:[.8,0,0],chest:[0,.1,0],head:[-.3,0,0],crouch:.4,thighL:[-.9,0,0],shinL:[.8,0,0],thighR:[.3,0,0],shinR:[.6,0,0]}],
+   [.32,eOut3,{armR:[-1.6,0,0],foreR:[-.1,0,0],spine:[.3,0,0],crouch:.15}],[.56,eIO3,{}]],
+  /* つかみ投げ：手を伸ばして掴み→頭上へ持ち上げ→体をひねって投げる */
+  2:[[0,eOut3,{}],[.1,eOut3,{armR:[-1.5,-.1,0],foreR:[-.2,0,0],clavR:[0,.35,0],spine:[.3,0,0]}],[.2,eIO3,{armR:[-1.5,-.1,0],foreR:[-.9,0,0],spine:[.1,0,0]}],
+   [.32,eIO3,{armR:[-2.8,0,0],foreR:[-1.3,0,0],clavR:[0,-.15,-.3],spine:[-.3,0,0],chest:[0,-.3,0],head:[-.2,0,0]}],
+   [.44,eIn3,{armR:[-1.3,.6,0],foreR:[-.1,0,0],clavR:[0,.35,.05],spine:[.4,.2,0],chest:[0,.4,0],head:[0,-.3,0]}],[.62,eIO3,{}]]}};
 function startRelease(forced){if(!forced&&dmLocked())return;if(G.demon==='none'){if(!G.noneMsgT||G.time-G.noneMsgT>3){G.noneMsgT=G.time;showMsg('まだどの悪魔とも契約していない',1.4)}return}
  /* 解放には燃料が満タン必要（暴走で勝手に解放されるときは要らない）。足りなければ何も起きない */if(!forced&&!(DEV.on&&DEV.noCost)){if(G.gauge<100){showMsg('悪魔の燃料が足りない。満たしてから体を預けろ',1.4);tone(150,.18,'triangle',.05,110);const w=$('gWrap');if(w){w.classList.remove('need');void w.offsetWidth;w.classList.add('need')}return}G.gauge=0}
  const D=DEMONS[G.demon];G.releaseT=D.relDur;$('tint').style.opacity=1;transformScene(D);showMsg(D.relMsg,2);G.shake=.4;G.hitstop=.18;burst(P.pos.clone().setY(1),D.col,40,6,5,1);burst(P.pos.clone().setY(.4),D.dark,30,8,2,1);tfFx(G.demon);nameCard(G.demon);if(MUS.on&&AC){MUS.step=0;MUS.next=AC.currentTime+.05}G.relMax=0;G.relDealt=0;later(1.5,()=>{if(G.state==='play')payment()});/* 解放の代償：変身の見せ場が終わってから払う */G.relCam={t:0,dur:1.4};/* 変身の瞬間、カメラが寄って見上げる */{const big=D.scale>=1.8;for(const e of enemies)if(e.st!=='dead'&&!e.sub&&e.type!=='boss'&&!e.zb&&e.st!=='sleep'&&e.pos.distanceTo(P.pos)<11){e.fearT=big?1.8:1.2;if(e.st==='wind'||e.st==='rec'||e.st==='dash')e.st='chase'}}SFX.rel[G.demon]();say(G.demon,'rel');
@@ -5928,7 +5971,7 @@ function animatePlayer(dt){
   case 'stagger':{/* 攻撃が来た向きへ体が弾かれる */const hr=P.hitRel||0,f=Math.cos(hr),sd=Math.sin(hr),e_=Math.pow(1-clamp(p.t/.35,0,1),1.5);k=p.t<.05?1-Math.pow(1e-6,dt):k;
    pz.spine=[-.55*f*e_,-sd*.5*e_,-sd*.3*e_];pz.head=[-.4*f*e_,-sd*.4*e_,0];pz.armL=[-.3-.3*e_,0,.5+.4*e_];pz.armR=[-.3-.3*e_,0,-.5-.4*e_];pz.foreR=[-.6,0,0];pz.thighL=[.3*f*e_,0,0];pz.thighR=[-.2*f*e_,0,0];pz.shinL=[.4*e_,0,0];crouch=.08*e_;break}
   case 'down':{const S=kfPose(pz,p.t,DOWN_K);crouch=S.crouch;k=1;break}
-  case 'cast':pz.armL=[-1.6,.15,0];pz.foreL=[0,0,0];pz.spine=[.1,-.15,0];break;
+  case 'cast':break;/* 技の構えは CAST_K で悪魔・技ごとに付ける */
   case 'dive':pz.spine=[1.35,0,0];pz.armL=[-2.9,0,.1];pz.armR=[-2.9,0,-.1];pz.thighL=pz.thighR=[.3,0,0];crouch=.55;k=1;break;
   case 'dead':g.rotation.x=-Math.min(1.45,p.t*2.4);pz.armL=[-.2,0,.6];pz.armR=[-.2,0,-.6];break;
  }
@@ -5945,6 +5988,10 @@ function animatePlayer(dt){
   setShoulder(r,sw);r.thighR.position.x=-hw;r.thighL.position.x=hw;
   if(spr){addP(pz,'armL',[0,0,spr]);addP(pz,'armR',[0,0,-spr]);addP(pz,'thighL',[0,0,spr*.4]);addP(pz,'thighR',[0,0,-spr*.4])}}
  if(G.emo&&G.emo.calm&&!(HERO.df>.45)&&P.st!=='dead'){const ad=(n,v)=>{const a=pz[n]||[0,0,0];pz[n]=[a[0]+v[0],a[1]+v[1],a[2]+v[2]]};ad('head',[.14,0,0]);ad('chest',[.07,0,0])}/* 安らぎを失うと、首をすくめて体が強ばったまま */
+ /* 技を使う瞬間の体：悪魔と技ごとの構え。技の硬直（0.22秒）が解けた後も、歩きながら上半身だけ振り抜きを続ける */
+ if(HERO.cA&&p.st!=='dead'&&!(HERO.df>.45)){const c=HERO.cA,t=G.time-c.t0,K=c.K,end=K[K.length-1][0];
+  if(t>end||!['cast','idle'].includes(p.st))HERO.cA=null;else{const legs=p.st==='cast',tmp={};for(const n in pz)tmp[n]=pz[n];const S=kfPose(tmp,t,K);
+   for(const n in tmp){if(!legs&&/^(thigh|shin|hips)/.test(n))continue;pz[n]=tmp[n]}if(legs&&S.crouch)crouch=Math.max(crouch,S.crouch);k=1}}
  applyPose(r,pz,k);
  {const two=(p.st==='charge'||p.st==='heavy'||(p.st==='attack'&&p.combo===3&&!knows('spin')))&&!(DEMONS[G.demon].hideSword&&HERO.df>.5);HERO.ikW=clamp((HERO.ikW||0)+(two?dt*14:-dt*8),0,1);const w=HERO.ikW;gripIK(r,r.grip,w*w*(3-2*w),[.8,-.5,.15])}
  const H_=HERO,on=G.releaseT>0&&P.st!=='dead';H_.df=clamp(H_.df+(on?dt/.35:-dt/.5),0,1);const df=H_.df,ef=df*df*(3-2*df);
