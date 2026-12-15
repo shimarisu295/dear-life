@@ -452,6 +452,380 @@ const SFX={
 /* ---------- 戦いの音楽：敵が起きると太鼓と弦が入り、倒し切ると静かに引く（ニ短調 i–VI–iv–V） ---------- */
 const MUS={on:false,g:null,act:false,want:0,next:0,step:0,calm:0,stingT:-9,wasC:false};
 const MUS_ROOT=[73.42,58.27,49,55],MUS_CH=[[293.66,349.23,440],[233.08,293.66,349.23],[196,233.08,293.66],[220,277.18,329.63]];
+
+/* ===== 悪魔の声と解放中の音楽（試聴室「Dear Life 悪魔の声 試聴室」で決めた音をそのまま使う） =====
+   名乗り：解放した瞬間と契約した瞬間／技の音：悪魔の技を出したとき／解放中の音楽：解放している間（BGMを下げて切り替える） */
+const DSND=(()=>{let OUT=null,DREV=null,MOUT=null;
+ function ready(){if(!AC)return false;if(!OUT){OUT=AC.createGain();OUT.gain.value=.6;OUT.connect(master);DREV=AC.createGain();DREV.connect(REV.in||OUT);MOUT=AC.createGain();MOUT.gain.value=0;MOUT.connect(muff)}return true}
+const now=()=>AC.currentTime+.03;
+
+/* 悪魔ごとの空間（残響）：長さと明るさを変えて、空・広間・時計塔・大聖堂・洞窟・炉の響きを作る */
+const REVS={};function rv(key,sec,damp,pw,gain){if(REVS[key])return REVS[key].cv;const len=Math.floor(AC.sampleRate*sec),ir=AC.createBuffer(2,len,AC.sampleRate),k=1/Math.sqrt(damp);for(let c=0;c<2;c++){const d=ir.getChannelData(c);let lp=0;for(let i=0;i<len;i++){const u=i/len;lp+=((Math.random()*2-1)-lp)*damp;d[i]=lp*k*Math.pow(1-u,pw)*(i<AC.sampleRate*.02?0:1)}}const cv=AC.createConvolver();cv.buffer=ir;const g=AC.createGain();g.gain.value=gain;cv.connect(g);g.connect(OUT);REVS[key]={cv,g,gain};return cv}
+/* 乾いた音と残響を同時に鳴らす入口 */
+function DW(dv,wv,rev){const d=AC.createGain();d.gain.value=dv;d.connect(OUT);const w=AC.createGain();w.gain.value=wv;w.connect(rev);const i=AC.createGain();i.connect(d);i.connect(w);return i}
+/* 遅れて返る反響（左右に振る） */
+function echoTo(dest,dt,fb,fc,pan){const dl=AC.createDelay(3);dl.delayTime.value=dt;const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=fc;const g=AC.createGain();g.gain.value=fb;const pn=AC.createStereoPanner?AC.createStereoPanner():AC.createGain();if(pn.pan)pn.pan.value=pan||0;const inp=AC.createGain();inp.connect(dl);dl.connect(f);f.connect(g);g.connect(dl);f.connect(pn);pn.connect(dest);return inp}
+/* 海の底のような長い残響（約6秒）：リヴァイアサン用 */
+let DEEPR=null,DEEPG=null;function DEEP(){if(DEEPR)return DEEPR;const len=Math.floor(AC.sampleRate*6),ir=AC.createBuffer(2,len,AC.sampleRate);for(let c=0;c<2;c++){const d=ir.getChannelData(c);let lp=0;for(let i=0;i<len;i++){const u=i/len;lp+=((Math.random()*2-1)-lp)*.08;d[i]=lp*3*Math.pow(1-u,2.2)*(i<AC.sampleRate*.04?0:1)}}const cv=AC.createConvolver();cv.buffer=ir;const g=AC.createGain();g.gain.value=.9;cv.connect(g);g.connect(OUT);DEEPR=cv;DEEPG=g;return cv}
+let NB=null;function nbuf(){if(!NB){NB=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate);const c=NB.getChannelData(0);for(let i=0;i<c.length;i++)c[i]=Math.random()*2-1}return NB}
+const live=new Set();
+function track(n,stopAt){live.add(n);n.onended=()=>live.delete(n)}
+/* 送り先：乾いた音＋残響 */
+function bus(rev){const g=AC.createGain();g.connect(OUT);if(rev){const s=AC.createGain();s.gain.value=rev;g.connect(s);s.connect(DREV)}return g}
+function env(g,t,v,a,d,curve){g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+a);g.gain.exponentialRampToValueAtTime(.0001,t+a+d)}
+/* 発振器 */
+function osc(t,{type='sine',f=440,f2,glide,d=.5,v=.2,a=.005,dest,vib=0,vibF=5,det=0}){const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+(glide||d));o.detune.value=det;
+ if(vib){const l=AC.createOscillator(),lg=AC.createGain();l.frequency.value=vibF;lg.gain.value=vib;l.connect(lg);lg.connect(o.frequency);l.start(t);l.stop(t+a+d+.1);track(l)}
+ env(g,t,v,a,d);o.connect(g);g.connect(dest||bus(.3));o.start(t);o.stop(t+a+d+.1);track(o);return o}
+/* ノイズ */
+function nz(t,{d=.3,v=.2,type='bandpass',fc=1000,fc2,q=1,a=.005,dest,rate=1}){const s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();s.buffer=nbuf();s.playbackRate.value=rate;f.type=type;f.frequency.setValueAtTime(fc,t);if(fc2)f.frequency.exponentialRampToValueAtTime(fc2,t+a+d);f.Q.value=q;
+ env(g,t,v,a,d);s.connect(f);f.connect(g);g.connect(dest||bus(.3));s.start(t,Math.random());s.stop(t+a+d+.1);track(s)}
+function shaper(k){const ws=AC.createWaveShaper(),n=1024,c=new Float32Array(n);for(let i=0;i<n;i++){const x=i/n*2-1;c[i]=Math.tanh(k*x)}ws.curve=c;return ws}
+/* 声の通り道：母音の響き（フォルマント）を並列のフィルタで作る */
+function vowel(dest,fs,qs){const inp=AC.createGain();fs.forEach((f,i)=>{const b=AC.createBiquadFilter();b.type='bandpass';b.frequency.value=f;b.Q.value=(qs||[])[i]||8;const g=AC.createGain();g.gain.value=i?.6:1;inp.connect(b);b.connect(g);g.connect(dest)});return inp}
+const rnd=(a,b)=>a+Math.random()*(b-a);
+
+/* ===== 悪魔ごとの音 ===== */
+const D={
+ ziz:{name:'ジズ',c:'#dfe6ee',sub:'猛禽の一声',desc:'天高く響く鋭い一声。大きな羽ばたき1回のあと、3本ずらした叫びが山にこだまして左右から返ってきます。「前の声」で直す前と聞き比べられます。',
+  call(){const t=now(),io=DW(.8,.7,rv('sky',3.2,.35,2.6,.7)),eg=AC.createGain();eg.gain.value=.45;eg.connect(echoTo(io,.42,.45,2600,-.6));eg.connect(echoTo(io,.63,.35,2000,.6));
+   nz(t,{d:.25,v:.7,type:'lowpass',fc:260,a:.05,dest:io});osc(t,{f:70,f2:40,d:.25,v:.4,dest:io});nz(t+.04,{d:.3,v:.25,type:'bandpass',fc:600,fc2:2200,q:1.2,a:.06,dest:io});
+   const T=t+.3,bp=AC.createBiquadFilter();bp.type='bandpass';bp.frequency.value=2600;bp.Q.value=2.2;const ws=shaper(3);ws.connect(bp);bp.connect(io);bp.connect(eg);
+   [[0,0,.3],[.025,-25,.2],[.05,30,.18]].forEach(([dl,det,v])=>{const o=osc(T+dl,{type:'sawtooth',f:2200,d:.8,v,a:.02,dest:ws,vib:110,vibF:36,det});o.frequency.setValueAtTime(2200,T+dl);o.frequency.linearRampToValueAtTime(3200,T+dl+.08);o.frequency.exponentialRampToValueAtTime(1100,T+dl+.78)});
+   const o2=osc(T,{type:'square',f:3300,d:.6,v:.07,a:.02,dest:ws});o2.frequency.setValueAtTime(3300,T);o2.frequency.linearRampToValueAtTime(4700,T+.08);o2.frequency.exponentialRampToValueAtTime(1700,T+.6);
+   nz(T,{d:.6,v:.12,type:'highpass',fc:4500,a:.02,dest:io});osc(T,{f:520,f2:260,d:.7,v:.08,a:.05,dest:io})},
+  skills:[
+   ['急降下',()=>{const t=now(),io=DW(.85,.5,rv('sky',3.2,.35,2.6,.7));
+    nz(t,{d:.55,v:.35,type:'bandpass',fc:500,fc2:2600,q:1.5,a:.45,dest:io});
+    const T=t+.55;osc(T,{type:'sawtooth',f:2600,f2:1300,glide:.35,d:.35,v:.12,a:.01,dest:io,vib:80,vibF:30});nz(T,{d:.35,v:.6,type:'bandpass',fc:3200,fc2:350,q:1.4,dest:io});
+    const L=T+.36;osc(L,{f:90,f2:32,d:.5,v:.7,dest:io});nz(L,{d:.4,v:.6,type:'lowpass',fc:700,fc2:150,dest:io});
+    for(let k=0;k<16;k++)nz(L+rnd(.05,.7),{d:rnd(.03,.07),v:rnd(.05,.12),type:'bandpass',fc:rnd(2500,6000),q:2,dest:io})}],
+   ['羽の雨',()=>{const t=now(),io=DW(.8,.6,rv('sky',3.2,.35,2.6,.7));
+    for(let w=0;w<3;w++){const T=t+w*.5;osc(T,{f:180-w*20,f2:120,d:.4,v:.25,dest:io});
+     for(let k=0;k<6;k++){const tt=T+rnd(0,.2),f=rnd(2600,3800);osc(tt,{f,f2:f*.55,glide:.22,d:.22,v:.05,dest:io});nz(tt,{d:.2,v:.08,type:'bandpass',fc:f,fc2:f*.5,q:6,dest:io});
+      const hit=tt+.22;[1,2.76,5.4].forEach((r,i)=>osc(hit,{f:1500*r*rnd(.97,1.03),d:.25/(i+1),v:.06/(i+1),dest:io}));nz(hit,{d:.03,v:.15,type:'highpass',fc:3000,dest:io})}}}]
+  ],
+  callOld(){const t=now(),out=bus(.45),bp=AC.createBiquadFilter();bp.type='bandpass';bp.frequency.value=2700;bp.Q.value=2.5;const ws=shaper(3);ws.connect(bp);bp.connect(out);
+   const o=osc(t,{type:'sawtooth',f:2300,d:.62,v:.35,a:.02,dest:ws,vib:120,vibF:38});o.frequency.setValueAtTime(2300,t);o.frequency.linearRampToValueAtTime(3300,t+.07);o.frequency.exponentialRampToValueAtTime(1250,t+.6);
+   const o2=osc(t,{type:'square',f:3450,d:.5,v:.08,a:.02,dest:ws});o2.frequency.linearRampToValueAtTime(4900,t+.07);o2.frequency.exponentialRampToValueAtTime(1900,t+.5);
+   nz(t,{d:.45,v:.12,type:'highpass',fc:4500,a:.02});nz(t+.04,{d:.3,v:.1,type:'bandpass',fc:2500,fc2:1200,q:3})},
+  flavor(){const t=now();for(const k of [0,.3]){nz(t+k,{d:.16,v:.55,type:'lowpass',fc:320,a:.02});osc(t+k,{f:85,f2:45,d:.18,v:.35});nz(t+k+.03,{d:.22,v:.2,type:'bandpass',fc:700,fc2:2600,q:1.5,a:.04})}},
+  drone(dest){const s=AC.createBufferSource();s.buffer=nbuf();s.loop=true;const f=AC.createBiquadFilter();f.type='bandpass';f.frequency.value=1800;f.Q.value=7;const g=AC.createGain();g.gain.value=.22;
+   const l=AC.createOscillator();l.frequency.value=.17;const lg=AC.createGain();lg.gain.value=700;l.connect(lg);lg.connect(f.frequency);s.connect(f);f.connect(g);g.connect(dest);
+   const o=AC.createOscillator();o.frequency.value=880;const og=AC.createGain();og.gain.value=.015;const tr=AC.createOscillator();tr.frequency.value=.3;const tg=AC.createGain();tg.gain.value=.012;tr.connect(tg);tg.connect(og.gain);o.connect(og);og.connect(dest);return [s,l,o,tr]}},
+ loki:{name:'ロキ',c:'#d8b25a',sub:'調子外れのオルゴール',desc:'大広間に響く2台のオルゴール。2台目はわずかに遅れて低く、ずれた鏡のように鳴ります。下で不気味な弓の低音が支え、最後に遠くで笑い声が返ります。「前の声」で直す前と聞き比べられます。',
+  call(){const t=now(),io=DW(.7,.8,rv('hall',3.8,.25,2.4,.8)),N=[659.3,830.6,987.8,932.3,1318.5,1244.5,1760];
+   const vw=vowel(io,[500,900],[5,6]);osc(t,{type:'sawtooth',f:82.4,f2:77.8,glide:1.4,d:1.6,v:.18,a:.3,dest:vw,vib:2,vibF:5});
+   [[0,0,.22],[.035,-30,.11]].forEach(([dl,det,v])=>N.forEach((f,i)=>{const tt=t+.15+i*.13+dl,last=i===N.length-1;const o=osc(tt,{f,d:last?1.1:.6,v,det,dest:io});if(last){o.frequency.setValueAtTime(f,tt+.12);o.frequency.exponentialRampToValueAtTime(f*2.12,tt+.2)}osc(tt,{f:f*4.02,d:.18,v:v*.22,det,dest:io})}));
+   const T=t+1.4,vv=vowel(echoTo(io,.35,.4,1800,.5),[750,1150],[6,8]);[0,.16,.33].forEach((k,i)=>{const f0=200*Math.pow(1.18,i);osc(T+k,{type:'sawtooth',f:f0,f2:f0*1.25,glide:.11,d:.11,v:.25,a:.012,dest:vv})})},
+  skills:[
+   ['サイコロ',()=>{const t=now(),io=DW(.85,.45,rv('hall',3.8,.25,2.4,.8));
+    for(let k=0;k<14;k++)nz(t+k*.028+rnd(0,.01),{d:.02,v:rnd(.15,.3),type:'bandpass',fc:rnd(2200,3800),q:5,dest:io});
+    nz(t+.42,{d:.18,v:.25,type:'bandpass',fc:900,fc2:2400,q:1.5,dest:io});
+    [0,.28,.48,.62,.71].forEach((k,i)=>{const tt=t+.62+k,v=.5*Math.pow(.72,i);nz(tt,{d:.04,v,type:'bandpass',fc:1100,q:6,dest:io});osc(tt,{f:320,f2:180,d:.08,v:v*.6,dest:io})});
+    const R=t+1.5;[523.3,659.3,784,830.6].forEach((f,i)=>osc(R+i*.03,{f,d:1,v:.12,dest:io}));osc(R,{f:2093,d:.6,v:.05,dest:io});
+    const vv=vowel(io,[750,1150],[6,8]);[0,.13].forEach((k,i)=>osc(R+.25+k,{type:'sawtooth',f:250+i*40,f2:(250+i*40)*1.3,glide:.1,d:.1,v:.25,a:.01,dest:vv}))}],
+   ['コイン',()=>{const t=now(),io=DW(.85,.6,rv('hall',3.8,.25,2.4,.8));
+    [4100,6250,8800].forEach((f,i)=>osc(t,{f,d:.5/(i+1),v:.08/(i+1),dest:io}));nz(t,{d:.02,v:.2,type:'highpass',fc:5000,dest:io});
+    {const o=AC.createOscillator(),g=AC.createGain(),am=AC.createOscillator(),ag=AC.createGain();o.frequency.value=2900;am.frequency.setValueAtTime(9,t+.05);am.frequency.linearRampToValueAtTime(26,t+.75);ag.gain.value=.05;am.connect(ag);ag.connect(g.gain);g.gain.setValueAtTime(.05,t+.05);g.gain.linearRampToValueAtTime(.0001,t+.8);o.connect(g);g.connect(io);o.start(t+.05);o.stop(t+.85);am.start(t+.05);am.stop(t+.85);track(o);track(am)}
+    const L=t+1.05;[[1,.3,1.6],[2.41,.15,1.1],[3.9,.1,.8],[5.6,.06,.5]].forEach(([r,v,d])=>osc(L,{f:420*r,d,v,dest:io}));osc(L,{f:70,f2:40,d:.5,v:.6,dest:io});nz(L,{d:.3,v:.4,type:'lowpass',fc:600,dest:io});
+    [784,987.8,1174.7,1568].forEach((f,i)=>{osc(L+.35+i*.09,{f,d:.8,v:.1,dest:io});osc(L+.35+i*.09,{f:f*3.01,d:.3,v:.03,dest:io})})}]
+  ],
+  callOld(){const t=now(),out=bus(.5);const N=[659.3,830.6,987.8,932.3,1318.5,1244.5,1760];
+   N.forEach((f,i)=>{const tt=t+i*.115,last=i===N.length-1;const o=osc(tt,{f,d:last?.9:.55,v:.22,dest:out});if(last){o.frequency.setValueAtTime(f,tt+.12);o.frequency.exponentialRampToValueAtTime(f*2.12,tt+.2)}
+    osc(tt,{f:f*4.02,d:.18,v:.05,dest:out});osc(tt,{type:'triangle',f:f*.5,d:.3,v:.05,dest:out});nz(tt,{d:.015,v:.08,type:'highpass',fc:6000})})},
+  flavor(){const t=now();for(let k=0;k<6;k++){osc(t+k*.045,{f:3150*rnd(.98,1.02),d:.25,v:.06});osc(t+k*.045,{f:4320,d:.18,v:.04})}
+   const out=bus(.35),vw=vowel(out,[750,1150,2600],[6,8,10]);
+   [0,.2,.42].forEach((k,i)=>{const f0=230*Math.pow(1.22,i),o=osc(t+.25+k,{type:'sawtooth',f:f0,f2:f0*(i===2?1.9:1.15),glide:.13,d:.13,v:.5,a:.012,dest:vw});nz(t+.25+k,{d:.1,v:.12,type:'bandpass',fc:1400,q:1.5,a:.01})})},
+  drone(dest){const o=AC.createOscillator();o.type='triangle';o.frequency.value=110;const w=AC.createOscillator();w.frequency.value=.23;const wg=AC.createGain();wg.gain.value=3.5;w.connect(wg);wg.connect(o.frequency);const g=AC.createGain();g.gain.value=.07;o.connect(g);g.connect(dest);
+   const o2=AC.createOscillator();o2.type='triangle';o2.frequency.value=164;const w2=AC.createOscillator();w2.frequency.value=.31;const wg2=AC.createGain();wg2.gain.value=5;w2.connect(wg2);wg2.connect(o2.frequency);const g2=AC.createGain();g2.gain.value=.045;o2.connect(g2);g2.connect(dest);
+   const iv=setInterval(()=>{const t=now();const f=[1318.5,1244.5,1568,1480][Math.floor(Math.random()*4)];osc(t,{f,d:.6,v:.05,dest})},1700);return [o,w,o2,w2,{stop(){clearInterval(iv)}}]}},
+ ifrit:{name:'イフリート',c:'#e8762e',sub:'ふいごの呼吸',desc:'炉の中で鳴るような声。大きく吸い込んだあと、3本の炎が少しずつずれて吹き出し、喉の奥の唸りと爆ぜる音が続きます。最後に熱した金属が「キーン」と鳴ります。「前の声」で直す前と聞き比べられます。',
+  call(){const t=now(),io=DW(.8,.6,rv('furnace',3,.2,2.6,.75));
+   {const s_=AC.createBufferSource();s_.buffer=nbuf();const f=AC.createBiquadFilter();f.type='lowpass';f.Q.value=3;const g=AC.createGain();s_.connect(f);f.connect(g);g.connect(io);f.frequency.setValueAtTime(200,t);f.frequency.exponentialRampToValueAtTime(1800,t+.6);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.4,t+.58);g.gain.linearRampToValueAtTime(.02,t+.63);s_.start(t);s_.stop(t+.7);track(s_)}
+   const T=t+.62,ws=shaper(5),f2=AC.createBiquadFilter();f2.type='lowpass';f2.frequency.setValueAtTime(2000,T);f2.frequency.exponentialRampToValueAtTime(220,T+2);ws.connect(f2);f2.connect(io);
+   [0,.05,.1].forEach((dl,i)=>{const s_=AC.createBufferSource();s_.buffer=nbuf();s_.playbackRate.value=1-i*.15;const g=AC.createGain();s_.connect(g);g.connect(ws);g.gain.setValueAtTime(.0001,T+dl);g.gain.linearRampToValueAtTime(.8,T+dl+.06);g.gain.exponentialRampToValueAtTime(.0001,T+dl+2);s_.start(T+dl);s_.stop(T+dl+2.05);track(s_)});
+   osc(T,{type:'sawtooth',f:55,f2:34,d:1.6,v:.3,dest:f2,vib:4,vibF:9});osc(T,{f:42,f2:28,d:1.8,v:.5});
+   for(let k=0;k<14;k++)nz(T+rnd(.2,1.8),{d:rnd(.008,.02),v:rnd(.12,.3),type:'bandpass',fc:rnd(2000,5000),q:2,dest:io});
+   [[3120,.05,1.6],[4210,.03,1.2],[3135,.03,1.6]].forEach(([f,v,d])=>osc(T+.6,{f,d,v,a:.05,dest:io}))},
+  skills:[
+   ['業火',()=>{const t=now(),io=DW(.85,.55,rv('furnace',3,.2,2.6,.75));
+    for(let k=0;k<6;k++){const tt=t+k*.13;nz(tt,{d:.45,v:.45,type:'bandpass',fc:250,fc2:2200,q:1,a:.03,dest:io});osc(tt,{f:70,f2:40,d:.3,v:.3,dest:io});for(let j=0;j<3;j++)nz(tt+rnd(.05,.4),{d:.012,v:.2,type:'bandpass',fc:rnd(2500,5000),q:2,dest:io})}
+    const B=t+6*.13+.3;osc(B,{f:60,f2:24,d:1,v:.9,dest:io});nz(B,{d:1.2,v:.7,type:'lowpass',fc:1800,fc2:150,dest:io});nz(B,{d:.6,v:.3,type:'highpass',fc:2500,dest:io})}],
+   ['つかみ投げ',()=>{const t=now(),io=DW(.85,.55,rv('furnace',3,.2,2.6,.75));
+    nz(t,{d:.4,v:.5,type:'lowpass',fc:300,fc2:1500,a:.3,dest:io});osc(t,{type:'sawtooth',f:50,f2:70,d:.4,v:.15,a:.3,dest:io});
+    nz(t+.35,{d:.45,v:.25,type:'highpass',fc:5000,a:.02,dest:io});nz(t+.35,{d:.1,v:.3,type:'bandpass',fc:800,q:2,dest:io});
+    nz(t+.85,{d:.35,v:.5,type:'bandpass',fc:2500,fc2:400,q:1.2,dest:io});
+    const L=t+1.3;osc(L,{f:65,f2:25,d:1,v:.9,dest:io});nz(L,{d:1,v:.7,type:'lowpass',fc:1500,fc2:150,dest:io});for(let k=0;k<14;k++)nz(L+rnd(.05,1),{d:rnd(.01,.03),v:rnd(.1,.25),type:'bandpass',fc:rnd(1500,4500),q:2,dest:io})}]
+  ],
+  callOld(){const t=now(),out=bus(.3);
+   {const s=AC.createBufferSource();s.buffer=nbuf();const f=AC.createBiquadFilter();f.type='lowpass';f.Q.value=3;const g=AC.createGain();s.connect(f);f.connect(g);g.connect(out);
+    f.frequency.setValueAtTime(250,t);f.frequency.exponentialRampToValueAtTime(1700,t+.5);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.35,t+.48);g.gain.linearRampToValueAtTime(.02,t+.52);s.start(t);s.stop(t+.6);track(s)}
+   const ws=shaper(4),f2=AC.createBiquadFilter();f2.type='lowpass';f2.frequency.setValueAtTime(1600,t+.55);f2.frequency.exponentialRampToValueAtTime(260,t+1.35);ws.connect(f2);f2.connect(out);
+   {const s=AC.createBufferSource();s.buffer=nbuf();const g=AC.createGain();s.connect(g);g.connect(ws);g.gain.setValueAtTime(.0001,t+.53);g.gain.linearRampToValueAtTime(1,t+.58);g.gain.exponentialRampToValueAtTime(.0001,t+1.4);s.start(t+.53);s.stop(t+1.45);track(s)}
+   osc(t+.55,{type:'sawtooth',f:62,f2:38,d:.8,v:.25,dest:f2});osc(t+.55,{f:48,f2:30,d:.9,v:.4})},
+  flavor(){const t=now();for(let k=0;k<22;k++)nz(t+rnd(0,1),{d:rnd(.008,.025),v:rnd(.15,.35),type:'bandpass',fc:rnd(1800,5200),q:2});
+   osc(t+.15,{f:3120,d:1.2,v:.05,a:.01});osc(t+.15,{f:4210,d:.9,v:.035,a:.01});osc(t+.15,{f:3135,d:1.2,v:.03,a:.01});nz(t,{d:.5,v:.25,type:'lowpass',fc:600,fc2:300})},
+  drone(dest){const s=AC.createBufferSource();s.buffer=nbuf();s.loop=true;const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=480;f.Q.value=1;const g=AC.createGain();g.gain.value=.3;
+   const l=AC.createOscillator();l.type='sawtooth';l.frequency.value=3.3;const lg=AC.createGain();lg.gain.value=.12;l.connect(lg);lg.connect(g.gain);s.connect(f);f.connect(g);g.connect(dest);
+   const iv=setInterval(()=>{const t=now();for(let k=0;k<3;k++)nz(t+rnd(0,.4),{d:.015,v:.12,type:'bandpass',fc:rnd(2000,5000),q:2,dest})},420);return [s,l,{stop(){clearInterval(iv)}}]}},
+ chronos:{name:'クロノス',c:'#efd994',sub:'柱時計の鐘',desc:'時計塔の大きな鐘。余韻が7秒ほど長く残り、約2秒遅れて遠くの塔から2つ目の鐘がこもって返ります。下では振り子の刻みがだんだん遅くなっていきます。「前の声」で直す前と聞き比べられます。',
+  call(){const t=now(),io=DW(.75,.85,rv('tower',5.5,.12,2,.85));
+   const bell=(T,f0,g,dest)=>{nz(T,{d:.05,v:.3*g,type:'bandpass',fc:2400,q:1,dest});[[.5,.18,7],[1,.3,6],[1.19,.16,4.5],[1.5,.12,3.5],[2,.14,3],[2.52,.08,2.2],[2.67,.07,2],[3.01,.06,1.5],[4.16,.04,1]].forEach(([r,v,d])=>{osc(T,{f:f0*r,d,v:v*g,a:.003,dest});osc(T,{f:f0*r*1.0045,d:d*.9,v:v*.5*g,a:.003,dest})})};
+   bell(t,82.4,1,io);const far=AC.createBiquadFilter();far.type='lowpass';far.frequency.value=900;const fg=AC.createGain();fg.gain.value=.5;far.connect(fg);fg.connect(io);bell(t+1.9,77.8,.55,far);
+   let tt=t+.2,iv=.32;for(let k=0;k<9;k++){nz(tt,{d:.012,v:.18,type:'bandpass',fc:k%2?1700:2400,q:6,dest:io});tt+=iv;iv*=1.12}
+   osc(t,{f:41,d:4,v:.3,a:.3})},
+  skills:[
+   ['巻き戻し',()=>{const t=now(),io=DW(.85,.6,rv('tower',5.5,.12,2,.85));
+    let tt=t,iv=.2;for(let k=0;k<14;k++){nz(tt,{d:.01,v:.2,type:'bandpass',fc:k%2?2400:1700,q:6,dest:io});tt+=iv;iv*=.86}
+    osc(t,{type:'sawtooth',f:300,f2:1400,glide:1,d:1,v:.05,a:.8,dest:io});
+    const T=t+.15,E=t+1.05;[[1,.3],[2,.15],[2.52,.08],[3.01,.06]].forEach(([r,v])=>{const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=165*r;g.gain.setValueAtTime(.0001,T);g.gain.exponentialRampToValueAtTime(v,E);g.gain.setValueAtTime(.0001,E+.01);o.connect(g);g.connect(io);o.start(T);o.stop(E+.05);track(o)});
+    nz(E,{d:.04,v:.3,type:'bandpass',fc:2000,q:2,dest:io});osc(E,{f:60,f2:40,d:.3,v:.4,dest:io})}],
+   ['時の檻',()=>{const t=now(),io=DW(.85,.6,rv('tower',5.5,.12,2,.85));
+    for(let k=0;k<16;k++)nz(t+k*.035,{d:.015,v:.18+k*.01,type:'bandpass',fc:1300+k*60,q:7,dest:io});
+    const L=t+.6;[[1,.3,1.2],[1.71,.18,.9],[2.83,.1,.6],[4.1,.05,.4]].forEach(([r,v,d])=>osc(L,{f:190*r,d,v,dest:io}));nz(L,{d:.12,v:.5,type:'bandpass',fc:1200,q:2,dest:io});osc(L,{f:80,f2:45,d:.4,v:.5,dest:io});
+    [220,221.6,330].forEach(f=>osc(L+.1,{f,d:2,v:.05,a:.3,dest:io}))}],
+   ['時の刃（解放中）',()=>{const t=now(),io=DW(.85,.6,rv('tower',5.5,.12,2,.85));
+    for(let k=0;k<12;k++){const tt=t+k*.075;nz(tt,{d:.012,v:.22,type:'bandpass',fc:k%2?2300:2900,q:7,dest:io});osc(tt,{f:1200+k*60,d:.15,v:.03,dest:io})}
+    const S=t+1.15;for(let k=0;k<12;k++){const tt=S+k*.05;nz(tt,{d:.08,v:.18,type:'highpass',fc:3500,dest:io});osc(tt,{f:3100+rnd(-100,100),d:.18,v:.04,dest:io});osc(tt+.02,{f:110,f2:60,d:.1,v:.15,dest:io})}
+    const B=S+.65;[[1,.25,2.5],[2,.12,1.8],[2.52,.07,1.2],[3.01,.05,1]].forEach(([r,v,d])=>osc(B,{f:165*r,d,v,dest:io}))}]
+  ],
+  callOld(){const t=now(),out=bus(.55),f0=98;nz(t,{d:.05,v:.3,type:'bandpass',fc:2400,q:1});
+   [[.5,.18,5],[1,.3,4.2],[1.19,.16,3],[1.5,.12,2.6],[2,.14,2.2],[2.52,.08,1.6],[2.67,.07,1.4],[3.01,.06,1.1],[4.16,.04,.8]].forEach(([r,v,d])=>{osc(t,{f:f0*r,d,v,a:.003,dest:out});osc(t,{f:f0*r*1.004,d:d*.9,v:v*.5,a:.003,dest:out})})},
+  flavor(){const t=now();for(let k=0;k<4;k++){const tt=t+k*.2;nz(tt,{d:.012,v:.4,type:'bandpass',fc:k%2?1900:2700,q:6});osc(tt,{f:k%2?1100:1500,d:.04,v:.05})}
+   const tt=t+.85,s=AC.createBufferSource();s.buffer=nbuf();const f=AC.createBiquadFilter();f.type='bandpass';f.Q.value=1.2;f.frequency.setValueAtTime(400,tt);f.frequency.exponentialRampToValueAtTime(3000,tt+.65);const g=AC.createGain();g.gain.setValueAtTime(.0001,tt);g.gain.exponentialRampToValueAtTime(.45,tt+.65);g.gain.setValueAtTime(.0001,tt+.66);s.connect(f);f.connect(g);g.connect(bus(0));s.start(tt);s.stop(tt+.7);track(s);
+   const o=AC.createOscillator(),og=AC.createGain();o.frequency.setValueAtTime(196,tt);o.frequency.exponentialRampToValueAtTime(392,tt+.65);og.gain.setValueAtTime(.0001,tt);og.gain.exponentialRampToValueAtTime(.2,tt+.65);og.gain.setValueAtTime(.0001,tt+.66);o.connect(og);og.connect(bus(0));o.start(tt);o.stop(tt+.7);track(o)},
+  drone(dest){const o=AC.createOscillator();o.frequency.value=55;const g=AC.createGain();g.gain.value=.12;const l=AC.createOscillator();l.frequency.value=.5;const lg=AC.createGain();lg.gain.value=.08;l.connect(lg);lg.connect(g.gain);o.connect(g);g.connect(dest);
+   let k=0;const iv=setInterval(()=>{const t=now();nz(t,{d:.012,v:.22,type:'bandpass',fc:k++%2?1900:2700,q:6,dest})},1000);return [o,l,{stop(){clearInterval(iv)}}]}},
+ legion:{name:'リージョン',c:'#c0404a',sub:'濁った合唱',desc:'大聖堂に響く12人の合唱。「オ」と「ア」の口の形が混ざって濁り、喉の奥の唸りが下で支えます。最後に大勢のささやきが長く残ります。「前の声」で直す前と聞き比べられます。',
+  call(){const t=now(),io=DW(.7,.9,rv('cath',6,.1,2.2,.8)),vA=vowel(io,[480,820,2500],[5,6,8]),vB=vowel(io,[720,1150,2600],[5,6,8]);
+   for(let i=0;i<12;i++){const f=rnd(85,180),dl=rnd(0,.35);osc(t+dl,{type:'sawtooth',f,f2:f*rnd(.8,.9),glide:1.6,d:1.6,v:.13,a:.25,dest:i%2?vA:vB,vib:rnd(2,6),vibF:rnd(4,7)})}
+   const ws=shaper(4),lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=400;ws.connect(lp);lp.connect(io);osc(t+.1,{type:'sawtooth',f:55,f2:46,d:1.6,v:.35,a:.3,dest:ws});
+   const s_=AC.createBufferSource();s_.buffer=nbuf();const f=AC.createBiquadFilter();f.type='bandpass';f.Q.value=2;f.frequency.setValueAtTime(3000,t+1.3);f.frequency.linearRampToValueAtTime(5500,t+2.8);const g=AC.createGain();g.gain.setValueAtTime(.0001,t+1.25);g.gain.linearRampToValueAtTime(.4,t+1.5);g.gain.exponentialRampToValueAtTime(.0001,t+2.9);
+   const fl=AC.createOscillator();fl.frequency.value=9;const flg=AC.createGain();flg.gain.value=.12;fl.connect(flg);flg.connect(g.gain);s_.connect(f);f.connect(g);g.connect(io);s_.start(t+1.25);s_.stop(t+3);fl.start(t+1.25);fl.stop(t+3);track(s_);track(fl)},
+  skills:[
+   ['腕の群れ',()=>{const t=now(),io=DW(.85,.6,rv('cath',6,.1,2.2,.8)),vA=vowel(io,[450,800],[5,6]);
+    for(let i=0;i<5;i++){const f=rnd(90,150);osc(t+rnd(0,.2),{type:'sawtooth',f,f2:f*1.15,glide:.4,d:.5,v:.12,a:.15,dest:vA})}
+    for(let k=0;k<10;k++)nz(t+rnd(0,.35),{d:.08,v:.12,type:'bandpass',fc:rnd(300,700),q:3,dest:io});
+    const S=t+.5;for(let k=0;k<22;k++)nz(S+rnd(0,.12),{d:rnd(.04,.08),v:rnd(.2,.4),type:'lowpass',fc:rnd(500,1200),dest:io});
+    osc(S+.04,{f:70,f2:32,d:.5,v:.7,dest:io});nz(S+.04,{d:.5,v:.4,type:'lowpass',fc:300,dest:io})}],
+   ['肉の壁',()=>{const t=now(),io=DW(.85,.6,rv('cath',6,.1,2.2,.8));
+    {const s_=AC.createBufferSource();s_.buffer=nbuf();const f=AC.createBiquadFilter();f.type='bandpass';f.Q.value=4;f.frequency.setValueAtTime(200,t);f.frequency.exponentialRampToValueAtTime(900,t+.7);const w=AC.createOscillator();w.frequency.value=14;const wg=AC.createGain();wg.gain.value=180;w.connect(wg);wg.connect(f.frequency);const g=AC.createGain();g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.6,t+.3);g.gain.exponentialRampToValueAtTime(.0001,t+.9);s_.connect(f);f.connect(g);g.connect(io);s_.start(t);s_.stop(t+1);w.start(t);w.stop(t+1);track(s_);track(w)}
+    for(let k=0;k<4;k++)osc(t+.2+k*.18,{type:'sawtooth',f:rnd(160,240),d:.14,v:.06,dest:io});
+    [.95,1.3].forEach((k,i)=>{osc(t+k,{f:58,f2:38,d:.18,v:.55-i*.15,dest:io});nz(t+k,{d:.1,v:.2,type:'lowpass',fc:150,dest:io})});
+    const vv=vowel(io,[420,1000,2400],[6,7,8]);for(let i=0;i<6;i++){const f=rnd(110,190);osc(t+.9+rnd(0,.5),{type:'sawtooth',f,f2:f*rnd(.85,1.1),d:.35,v:.08,a:.05,dest:vv})}}]
+  ],
+  callOld(){const t=now(),out=bus(.5),vw=vowel(out,[480,820,2500],[5,6,8]);
+   for(let i=0;i<8;i++){const f=rnd(98,175);osc(t+rnd(0,.08),{type:'sawtooth',f,f2:f*rnd(.82,.92),glide:1.1,d:1.1,v:.2,a:.18,dest:vw,vib:rnd(2,5),vibF:rnd(4,7)})}
+   const s=AC.createBufferSource();s.buffer=nbuf();const f=AC.createBiquadFilter();f.type='bandpass';f.Q.value=2;f.frequency.setValueAtTime(3200,t+.9);f.frequency.linearRampToValueAtTime(5200,t+2.2);const g=AC.createGain();g.gain.setValueAtTime(.0001,t+.85);g.gain.linearRampToValueAtTime(.4,t+1.05);g.gain.exponentialRampToValueAtTime(.0001,t+2.3);
+   const fl=AC.createOscillator();fl.frequency.value=11;const flg=AC.createGain();flg.gain.value=.08;fl.connect(flg);flg.connect(g.gain);s.connect(f);f.connect(g);g.connect(bus(.6));s.start(t+.85);s.stop(t+2.35);fl.start(t+.85);fl.stop(t+2.35);track(s);track(fl)},
+  flavor(){const t=now();for(let k=0;k<3;k++){nz(t+k*.09,{d:.14,v:.4,type:'lowpass',fc:420,fc2:180,q:4});nz(t+k*.09+.02,{d:.06,v:.15,type:'bandpass',fc:900,q:5})}
+   const vw=vowel(bus(.4),[400,780],[5,6]);for(let i=0;i<3;i++){const f=rnd(85,130);osc(t+.15+i*.05,{type:'sawtooth',f,f2:f*.8,d:.6,v:.24,a:.06,dest:vw})}},
+  drone(dest){const vw=vowel(dest,[450,800],[5,6]),ns=[];for(let i=0;i<4;i++){const o=AC.createOscillator();o.type='sawtooth';o.frequency.value=rnd(70,120);const l=AC.createOscillator();l.frequency.value=rnd(.08,.2);const lg=AC.createGain();lg.gain.value=rnd(3,8);l.connect(lg);lg.connect(o.frequency);const g=AC.createGain();g.gain.value=.035;
+    const a=AC.createOscillator();a.frequency.value=rnd(.1,.25);const ag=AC.createGain();ag.gain.value=.03;a.connect(ag);ag.connect(g.gain);o.connect(g);g.connect(vw);ns.push(o,l,a)}
+   const s=AC.createBufferSource();s.buffer=nbuf();s.loop=true;const f=AC.createBiquadFilter();f.type='bandpass';f.frequency.value=4200;f.Q.value=2;const g=AC.createGain();g.gain.value=.05;s.connect(f);f.connect(g);g.connect(dest);ns.push(s);return ns}},
+ levi:{name:'リヴァイアサン',c:'#4fc7bc',sub:'深い泡と鯨の鳴き声',desc:'さらに深くした声。巨大な喉で鳴らすような低い鳴き声が、ゆっくり持ち上がってから4秒かけて沈みます。3本の声を少しずつずらして体の大きさを出し、6秒の長い残響と、遅れて返ってくる遠い反響で海の広さを出します。「前の声」は1つ前の版です。下の段は技ごとの音です（大渦、潜って噛みつく、解放中の水柱の突き上げ）。',
+  /* さらに深い声：大きな体の喉で鳴らす、低くゆっくりした鳴き声。3本の声を少しずつずらして体の大きさを出し、長い残響と、遅れて返ってくる遠い反響で海の広さを出す */
+  call(){const t=now(),dry=AC.createGain();dry.gain.value=.8;dry.connect(OUT);const wet=AC.createGain();wet.gain.value=1;wet.connect(DEEP());
+   const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.setValueAtTime(700,t);lp.frequency.exponentialRampToValueAtTime(260,t+4.6);lp.connect(dry);lp.connect(wet);
+   nz(t,{d:1.4,v:.3,type:'lowpass',fc:70,a:.8,dest:lp});
+   for(let k=0;k<7;k++){const tt=t+rnd(0,.9),f=rnd(70,170);osc(tt,{f,f2:f*rnd(1.7,2.2),glide:.09,d:.12,v:.12,a:.006,dest:lp})}
+   const T0=t+.45,DUR=4.3;
+   const f1=AC.createBiquadFilter(),f2=AC.createBiquadFilter();f1.type=f2.type='bandpass';f1.Q.value=7;f2.Q.value=9;
+   f1.frequency.setValueAtTime(420,T0);f1.frequency.linearRampToValueAtTime(520,T0+1);f1.frequency.exponentialRampToValueAtTime(160,T0+DUR);
+   f2.frequency.setValueAtTime(900,T0);f2.frequency.linearRampToValueAtTime(1050,T0+1);f2.frequency.exponentialRampToValueAtTime(380,T0+DUR);
+   const fg=AC.createGain();fg.gain.value=2.6;f1.connect(fg);const fg2=AC.createGain();fg2.gain.value=1.2;f2.connect(fg2);fg.connect(lp);fg2.connect(lp);
+   const moan=(type,mul,v,det,dests,delay)=>{const t0=T0+(delay||0),o=osc(t0,{type,f:130*mul,d:DUR,v,a:.9,dest:dests[0],vib:2.5*mul,vibF:1.6,det});if(dests[1])o.connect(dests[1]);
+    o.frequency.setValueAtTime(130*mul,t0);o.frequency.linearRampToValueAtTime(175*mul,t0+1.1);o.frequency.setTargetAtTime(48*mul,t0+1.4,1.1)};
+   const fin=AC.createGain();fin.connect(f1);fin.connect(f2);
+   moan('sawtooth',1,.2,0,[fin]);moan('sawtooth',1,.14,-14,[fin],.06);moan('sawtooth',1,.14,13,[fin],.11);
+   moan('triangle',1,.16,0,[lp]);moan('sine',.5,.32,0,[lp]);
+   osc(T0-.2,{f:28,f2:22,glide:4.5,d:4.6,v:.55,a:1});nz(T0,{d:4.5,v:.2,type:'lowpass',fc:60,a:1.2});
+   /* 遠くから返ってくる反響：遅れて、小さく、こもって */
+   const ec=AC.createBiquadFilter();ec.type='lowpass';ec.frequency.value=240;const eg=AC.createGain();eg.gain.value=.35;ec.connect(eg);eg.connect(wet);
+   const o2=osc(T0+1.6,{type:'triangle',f:165,d:3,v:.18,a:.7,dest:ec,vib:2,vibF:1.4});o2.frequency.setTargetAtTime(52,T0+1.9,1)},
+  callOld(){const t=now(),out=bus(.95),lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1100;lp.connect(out);
+   nz(t,{d:.9,v:.35,type:'lowpass',fc:110,a:.5});
+   for(let k=0;k<10;k++){const tt=t+rnd(0,.6),f=rnd(110,320);osc(tt,{f,f2:f*rnd(1.8,2.4),glide:.07,d:.09,v:.14,a:.004,dest:lp})}
+   const rs=AC.createBiquadFilter();rs.type='bandpass';rs.Q.value=5;rs.frequency.setValueAtTime(650,t+.35);rs.frequency.linearRampToValueAtTime(800,t+.9);rs.frequency.exponentialRampToValueAtTime(230,t+3.3);
+   const rg=AC.createGain();rg.gain.value=2.2;rs.connect(rg);rg.connect(lp);
+   const moan=(type,mul,v,dest)=>{const o=osc(t+.35,{type,f:210*mul,d:3,v,a:.45,dest,vib:5*mul,vibF:2.4});o.frequency.setValueAtTime(210*mul,t+.35);o.frequency.linearRampToValueAtTime(285*mul,t+.95);o.frequency.exponentialRampToValueAtTime(72*mul,t+3.3)};
+   moan('sawtooth',1,.22,rs);moan('triangle',1,.2,lp);moan('sine',.5,.28,lp);moan('triangle',1.5,.05,lp);
+   osc(t+.3,{f:34,f2:26,glide:3,d:3,v:.5,a:.6});nz(t+.3,{d:3,v:.22,type:'lowpass',fc:90,a:.8})},
+  /* 技ごとの音：名乗りと同じ深い声・長い残響でそろえる */
+  skills:[
+   ['大渦',()=>{const t=now(),dry=AC.createGain();dry.gain.value=.8;dry.connect(OUT);const wet=AC.createGain();wet.gain.value=.8;wet.connect(DEEP());
+    /* 回る水：こもった水音の帯域が周期的にうねり、だんだん速く回る */
+    const s_=AC.createBufferSource();s_.buffer=nbuf();const f=AC.createBiquadFilter();f.type='bandpass';f.Q.value=2.2;f.frequency.value=380;const g=AC.createGain();
+    g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.9,t+.5);g.gain.setValueAtTime(.9,t+2);g.gain.exponentialRampToValueAtTime(.0001,t+2.7);
+    const l=AC.createOscillator();l.frequency.setValueAtTime(1.2,t);l.frequency.linearRampToValueAtTime(3.4,t+2.2);const lg=AC.createGain();lg.gain.value=230;l.connect(lg);lg.connect(f.frequency);
+    s_.connect(f);f.connect(g);g.connect(dry);g.connect(wet);s_.start(t);s_.stop(t+2.8);l.start(t);l.stop(t+2.8);track(s_);track(l);
+    /* 渦の底のうなり：名乗りの声を1オクターブ下げて短く */
+    const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=420;lp.connect(dry);lp.connect(wet);
+    const o=osc(t+.2,{type:'sawtooth',f:68,d:2.2,v:.22,a:.6,dest:lp,vib:3,vibF:1.4});o.frequency.setValueAtTime(68,t+.2);o.frequency.linearRampToValueAtTime(86,t+1);o.frequency.setTargetAtTime(44,t+1.4,.6);
+    osc(t,{f:30,d:2.5,v:.4,a:.5});
+    for(let k=0;k<12;k++){const f0=rnd(120,300);osc(t+rnd(.3,2.2),{f:f0,f2:f0*2,glide:.07,d:.09,v:.1,dest:lp})}
+    /* 最後に水がはじける */
+    nz(t+2.3,{d:.9,v:.5,type:'bandpass',fc:700,fc2:250,q:.8,dest:dry});nz(t+2.3,{d:1,v:.3,type:'highpass',fc:2500,dest:wet});osc(t+2.3,{f:55,f2:30,d:.6,v:.5})}],
+   ['潜って噛みつく',()=>{const t=now(),dry=AC.createGain();dry.gain.value=.85;dry.connect(OUT);const wet=AC.createGain();wet.gain.value=.6;wet.connect(DEEP());
+    /* 潜る：水に吸い込まれる下降音 */
+    nz(t,{d:.35,v:.5,type:'bandpass',fc:1600,fc2:180,q:1.2,dest:dry});osc(t,{f:160,f2:50,d:.35,v:.25,dest:dry});
+    const mu=AC.createBiquadFilter();mu.type='lowpass';mu.frequency.value=300;mu.connect(dry);mu.connect(wet);nz(t+.3,{d:.6,v:.4,type:'lowpass',fc:200,dest:mu});
+    /* 噛みつき：骨がぶつかる硬い「ガチン」と、水がぶつかる衝撃 */
+    const tb=t+.85;nz(tb,{d:.06,v:.7,type:'bandpass',fc:1700,q:7,dest:dry});nz(tb+.012,{d:.05,v:.5,type:'bandpass',fc:2600,q:9,dest:dry});osc(tb,{f:130,f2:45,d:.3,v:.6,dest:dry});
+    nz(tb,{d:.7,v:.55,type:'lowpass',fc:900,fc2:200,dest:dry});nz(tb,{d:.9,v:.25,type:'highpass',fc:2200,dest:wet});
+    /* 噛みついたまま喉で唸る */
+    const vw=vowel(wet,[380,720],[6,7]),vw2=vowel(dry,[380,720],[6,7]);const o=osc(tb+.05,{type:'sawtooth',f:62,f2:48,glide:.7,d:.7,v:.35,a:.08,dest:vw,vib:4,vibF:7});o.connect(vw2)}],
+   ['水柱の突き上げ',()=>{const t=now(),dry=AC.createGain();dry.gain.value=.85;dry.connect(OUT);const wet=AC.createGain();wet.gain.value=.9;wet.connect(DEEP());
+    /* 下からせり上がる水圧 */
+    osc(t,{f:26,f2:55,glide:.8,d:.9,v:.5,a:.5,dest:dry});
+    {const s_=AC.createBufferSource();s_.buffer=nbuf();const f=AC.createBiquadFilter();f.type='lowpass';f.Q.value=4;f.frequency.setValueAtTime(90,t);f.frequency.exponentialRampToValueAtTime(900,t+.8);const g=AC.createGain();g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.7,t+.78);g.gain.linearRampToValueAtTime(.05,t+.84);s_.connect(f);f.connect(g);g.connect(dry);s_.start(t);s_.stop(t+.9);track(s_)}
+    /* 噴き上がる：大きな水しぶきと、上へ伸びる短い鳴き声 */
+    const te=t+.82;nz(te,{d:1.6,v:.8,type:'bandpass',fc:1200,fc2:400,q:.6,dest:dry});nz(te,{d:1.8,v:.4,type:'highpass',fc:3000,dest:wet});osc(te,{f:70,f2:32,d:.9,v:.6,dest:dry});
+    const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=900;lp.connect(wet);lp.connect(dry);
+    const o=osc(te+.05,{type:'triangle',f:120,d:1.4,v:.3,a:.15,dest:lp,vib:3,vibF:2});o.frequency.setValueAtTime(120,te+.05);o.frequency.exponentialRampToValueAtTime(260,te+.5);o.frequency.setTargetAtTime(110,te+.6,.4);
+    osc(te+.05,{type:'sawtooth',f:60,d:1.2,v:.12,a:.15,dest:lp}).frequency.exponentialRampToValueAtTime(130,te+.5);
+    /* 降ってくるしずく */
+    const dp=AC.createBiquadFilter();dp.type='lowpass';dp.frequency.value=3000;dp.connect(dry);for(let k=0;k<18;k++){const f0=rnd(900,2400);osc(te+rnd(.6,2.2),{f:f0,f2:f0*1.6,glide:.03,d:.04,v:.06,dest:dp})}}]
+  ],
+  flavor(){const t=now(),lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.setValueAtTime(700,t);lp.frequency.exponentialRampToValueAtTime(150,t+1);lp.connect(bus(.7));osc(t,{f:40,f2:28,d:1,v:.35,a:.08});
+   nz(t,{d:.8,v:.6,type:'bandpass',fc:500,fc2:180,q:.8,a:.06,dest:lp});for(let k=0;k<8;k++){const f=rnd(200,500);osc(t+rnd(.1,.7),{f,f2:f*2,glide:.05,d:.06,v:.12,dest:lp})}},
+  drone(dest){const s=AC.createBufferSource();s.buffer=nbuf();s.loop=true;const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=220;const g=AC.createGain();g.gain.value=.3;const l=AC.createOscillator();l.frequency.value=.12;const lg=AC.createGain();lg.gain.value=.18;l.connect(lg);lg.connect(g.gain);s.connect(f);f.connect(g);g.connect(dest);
+   const o=AC.createOscillator();o.frequency.value=41;const og=AC.createGain();og.gain.value=.16;o.connect(og);og.connect(dest);const wm=setInterval(()=>{const t=now(),q=AC.createBiquadFilter();q.type='lowpass';q.frequency.value=500;q.connect(dest);osc(t,{type:'triangle',f:150,f2:70,glide:2.5,d:2.5,v:.06,a:.6,dest:q,vib:3,vibF:2})},6500);
+   const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1000;lp.connect(dest);const iv=setInterval(()=>{const t=now();for(let k=0;k<3;k++){const f=rnd(200,600);osc(t+rnd(0,.5),{f,f2:f*2.2,glide:.05,d:.06,v:.07,dest:lp})}},900);return [s,l,o,{stop(){clearInterval(iv);clearInterval(wm)}}]}},
+ behemoth:{name:'ベヒモス',c:'#9a7a52',sub:'地の底の咆哮',desc:'洞窟に響く咆哮。3本ずらした唸りで巨体の大きさを出し、体に響く超低音が長く続きます。咆哮のあと、揺れた天井から岩がぱらぱら落ちます。「前の声」で直す前と聞き比べられます。',
+  call(){const t=now(),io=DW(.8,.7,rv('cave',4,.05,2,.9)),ws=shaper(6),lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.setValueAtTime(900,t);lp.frequency.exponentialRampToValueAtTime(300,t+2);
+   const am=AC.createGain();am.gain.value=.6;const lfo=AC.createOscillator();lfo.frequency.value=17;const lg=AC.createGain();lg.gain.value=.4;lfo.connect(lg);lg.connect(am.gain);lfo.start(t);lfo.stop(t+2.3);track(lfo);ws.connect(am);am.connect(lp);lp.connect(io);
+   [[0,0,.45],[.07,-20,.3],[.13,18,.3]].forEach(([dl,det,v])=>{osc(t+dl,{type:'sawtooth',f:58,f2:44,glide:1.9,d:1.9,v,a:.15,dest:ws,vib:3,vibF:5,det});osc(t+dl,{type:'sawtooth',f:87,f2:66,glide:1.8,d:1.7,v:v*.5,a:.18,dest:ws,det})});
+   osc(t,{f:30,f2:24,d:2.4,v:.6,a:.15});nz(t,{d:2,v:.35,type:'lowpass',fc:250,a:.15,dest:io});
+   for(let k=0;k<10;k++){const tt=t+rnd(1,2.6);nz(tt,{d:.06,v:rnd(.1,.25),type:'bandpass',fc:rnd(250,700),q:3,dest:io});osc(tt,{f:rnd(80,140),f2:50,d:.1,v:.12,dest:io})}},
+  skills:[
+   ['地割れ',()=>{const t=now(),io=DW(.85,.6,rv('cave',4,.05,2,.9));
+    osc(t,{f:55,f2:25,d:.8,v:.9,dest:io});nz(t,{d:.4,v:.6,type:'lowpass',fc:400,fc2:120,dest:io});
+    for(let k=0;k<30;k++){const v=.35*Math.sin(Math.PI*k/30)+.05;nz(t+.05+k*.03+rnd(0,.02),{d:rnd(.03,.07),v,type:'bandpass',fc:rnd(200,700),q:2,dest:io})}
+    const cr=AC.createBiquadFilter();cr.type='bandpass';cr.frequency.value=300;cr.Q.value=3;cr.connect(io);const cg=AC.createGain();cg.connect(cr);const ca=AC.createOscillator();ca.frequency.value=24;const cag=AC.createGain();cag.gain.value=.5;ca.connect(cag);cag.connect(cg.gain);ca.start(t+.4);ca.stop(t+1.4);track(ca);osc(t+.4,{type:'sawtooth',f:46,f2:38,d:.9,v:.35,a:.2,dest:cg});
+    for(let k=0;k<6;k++){const tt=t+1.4+k*.09;osc(tt,{f:rnd(60,90),f2:35,d:.2,v:.25,dest:io});nz(tt,{d:.15,v:.25,type:'lowpass',fc:500,dest:io})}}],
+   ['突進',()=>{const t=now(),io=DW(.85,.6,rv('cave',4,.05,2,.9));
+    let tt=t,iv=.32;for(let k=0;k<6;k++){osc(tt,{f:60,f2:30,d:.25,v:.55+k*.05,dest:io});nz(tt,{d:.12,v:.3,type:'lowpass',fc:350,dest:io});tt+=iv;iv*=.8}
+    nz(t+.2,{d:1.2,v:.25,type:'bandpass',fc:500,q:1.5,a:.6,dest:io});
+    const C=tt+.05;osc(C,{f:70,f2:28,d:.7,v:.9,dest:io});nz(C,{d:.6,v:.7,type:'lowpass',fc:1200,fc2:200,dest:io});for(let k=0;k<16;k++)nz(C+rnd(.05,.8),{d:rnd(.02,.06),v:rnd(.1,.3),type:'bandpass',fc:rnd(400,1800),q:3,dest:io})}]
+  ],
+  callOld(){const t=now(),out=bus(.35),ws=shaper(6),lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.setValueAtTime(900,t);lp.frequency.exponentialRampToValueAtTime(350,t+1.4);
+   const am=AC.createGain();am.gain.value=.6;const lfo=AC.createOscillator();lfo.frequency.value=19;const lg=AC.createGain();lg.gain.value=.4;lfo.connect(lg);lg.connect(am.gain);lfo.start(t);lfo.stop(t+1.6);track(lfo);
+   ws.connect(am);am.connect(lp);lp.connect(out);
+   osc(t,{type:'sawtooth',f:62,f2:48,glide:1.3,d:1.3,v:.55,a:.12,dest:ws,vib:3,vibF:6});osc(t,{type:'sawtooth',f:93,f2:70,glide:1.3,d:1.2,v:.3,a:.15,dest:ws});
+   osc(t,{f:36,f2:30,d:1.5,v:.55,a:.1});nz(t,{d:1.3,v:.35,type:'lowpass',fc:300,a:.1})},
+  flavor(){const t=now();for(let k=0;k<26;k++){const tt=t+k*.032+rnd(0,.015);nz(tt,{d:rnd(.02,.05),v:rnd(.2,.4),type:'bandpass',fc:rnd(350,950),q:3})}osc(t,{f:50,f2:35,d:.9,v:.35});nz(t,{d:.9,v:.2,type:'lowpass',fc:200})},
+  drone(dest){const o=AC.createOscillator();o.frequency.value=30;const g=AC.createGain();g.gain.value=.22;o.connect(g);g.connect(dest);
+   const s=AC.createBufferSource();s.buffer=nbuf();s.loop=true;const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=120;const ng=AC.createGain();ng.gain.value=.25;s.connect(f);f.connect(ng);ng.connect(dest);
+   const iv=setInterval(()=>{const t=now();osc(t,{f:55,f2:32,d:.5,v:.35,dest});nz(t,{d:.3,v:.2,type:'lowpass',fc:250,dest})},2000);return [o,s,{stop(){clearInterval(iv)}}]}}
+};
+
+/* ===== 解放中の音楽：悪魔ごとの拍・低音・旋律が回り続ける ===== */
+function seq(bpm,div,len,fn){let st=0,next=now();const spb=60/bpm/div;const iv=setInterval(()=>{while(next<AC.currentTime+.15){fn(st%len,next,spb,st);next+=spb;st++}},25);return {stop(){clearInterval(iv)}}}
+function drum(t,f,v,d,dest){osc(t,{f:f*2.2,f2:f*.5,glide:d*.6,d,v,a:.002,dest});nz(t,{d:d*.4,v:v*.4,type:'lowpass',fc:f*4,dest})}
+function metal(t,f,v,d,dest){[[1,1],[2.41,.5],[3.9,.3],[5.6,.18]].forEach(([r,k])=>osc(t,{f:f*r,d:d/Math.sqrt(r),v:v*k,dest}));nz(t,{d:.03,v:v*.8,type:'highpass',fc:4000,dest})}
+function padAt(t,fs,d,v,dest,{type='sawtooth',lp=900,a=.3,am=0,amF=12,vw}={}){const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=lp;const g=AC.createGain();g.gain.value=1;f.connect(g);g.connect(vw||dest);
+ if(am){const l=AC.createOscillator();l.frequency.value=amF;const lg=AC.createGain();lg.gain.value=am;l.connect(lg);lg.connect(g.gain);l.start(t);l.stop(t+d+.2);track(l)}
+ fs.forEach(fr=>{osc(t,{type,f:fr,d,v,a,dest:f,det:-8});osc(t,{type,f:fr,d,v:v*.8,a,dest:f,det:9})})}
+/* 本物の太鼓に近い音：皮の基音は少しだけ下がり、皮の振動の倍音（整数倍でない）が重なる。叩いた瞬間の打撃音と、胴の鳴りを足す */
+function tdrum(t,f,v,d,dest,{hit=1,open=1}={}){osc(t,{f:f*1.12,f2:f,glide:.07,d,v,a:.002,dest});
+ [[1.59,.45,.6],[2.14,.3,.42],[2.3,.22,.38],[2.65,.15,.3],[2.92,.1,.24],[3.16,.07,.2]].forEach(([r,k,dd])=>osc(t,{f:f*r*rnd(.995,1.005),d:d*dd*open,v:v*k,a:.002,dest}));
+ nz(t,{d:.035,v:v*.55*hit,type:'bandpass',fc:1300,q:.8,dest});nz(t,{d:.09,v:v*.6,type:'lowpass',fc:f*5,dest});nz(t+.005,{d:d*.35,v:v*.12,type:'bandpass',fc:f*3.8,q:4,dest})}
+const MUSIC={
+ /* ジズ：民族的な猛禽。骨の笛が息まじりに節を回し、皮の太鼓が三連の揺れで刻む。喉の奥の歌（倍音で口笛のように鳴る）がずっと続き、ときどき猛禽が鳴く */
+ ziz(dest){const wet=AC.createGain();wet.gain.value=.7;wet.connect(rv('sky',3.2,.35,2.6,.7));const mix=AC.createGain();mix.connect(dest);mix.connect(wet);
+  /* 喉歌：低い声の上で、強い共鳴が倍音をゆっくり行き来する */
+  const th=AC.createOscillator();th.type='sawtooth';th.frequency.value=98;const tl=AC.createBiquadFilter();tl.type='lowpass';tl.frequency.value=400;const tg=AC.createGain();tg.gain.value=.12;th.connect(tl);tl.connect(tg);tg.connect(mix);
+  const ob=AC.createBiquadFilter();ob.type='bandpass';ob.Q.value=28;ob.frequency.value=98*8;const ol=AC.createOscillator();ol.frequency.value=.11;const olg=AC.createGain();olg.gain.value=98*2.5;ol.connect(olg);olg.connect(ob.frequency);const og=AC.createGain();og.gain.value=.9;th.connect(ob);ob.connect(og);og.connect(mix);
+  const th2=AC.createOscillator();th2.type='sawtooth';th2.frequency.value=98.6;const tg2=AC.createGain();tg2.gain.value=.06;th2.connect(tl);
+  /* 骨の笛：下から滑り込み、息の音がまじる */
+  const flute=(t,f,d,v)=>{const o=osc(t,{type:'triangle',f:f*.93,d,v,a:.05,dest:mix,vib:f*.012,vibF:5.5});o.frequency.setValueAtTime(f*.93,t);o.frequency.exponentialRampToValueAtTime(f,t+.07);osc(t,{f:f*2,d:d*.6,v:v*.15,a:.05,dest:mix});nz(t,{d,v:v*.5,type:'bandpass',fc:f*1.5,q:6,a:.04,dest:mix})};
+  const MEL=[[0,880,2],[3,1046.5,1],[4,880,1],[5,784,2],[9,698.5,1],[10,784,1],[11,587.3,4],[18,698.5,1],[19,784,1],[20,880,3],[24,1046.5,1],[25,1174.7,1],[26,1046.5,1],[27,880,1],[28,784,1],[29,698.5,1],[30,587.3,6]];
+  return [th,ol,th2,seq(96,3,48,(s,t,spb,st)=>{const q=s%12;
+   if(q===0)drum(t,62,.75,.45,mix);if(q===6)drum(t,70,.55,.35,mix);if(q===3||q===9){drum(t,180,.3,.12,mix);nz(t,{d:.06,v:.3,type:'bandpass',fc:1400,q:1.5,dest:mix})}if(q===8||q===11)drum(t,160,.15,.08,mix);
+   nz(t,{d:.04,v:q%3===0?.07:.035,type:'highpass',fc:5500,dest:mix});
+   const half=Math.floor(st/48)%2;for(const [at,f,len] of MEL)if(at===s%32&&(s<32||half))flute(t,f,spb*len*1.05,.14);
+   if(s===44&&half){const bp=AC.createBiquadFilter();bp.type='bandpass';bp.frequency.value=2500;bp.Q.value=2;bp.connect(wet);bp.connect(mix);osc(t,{type:'sawtooth',f:2300,f2:1200,glide:.7,d:.7,v:.08,a:.03,dest:bp,vib:90,vibF:34})}})]},
+ /* ロキ：狂った道化。サーカスの行進がだんだん速くなり、音程が狂って歪み、最後は滑り笛と大きな音で崩れて笑い、また最初から始まる */
+ loki(dest){const wet=AC.createGain();wet.gain.value=.5;wet.connect(rv('hall',3.8,.25,2.4,.8));const mix=AC.createGain();mix.connect(dest);mix.connect(wet);
+  const C5=523.25,MEL=[7,6,7,6,7,3,4,5, 7,6,7,6,7,11,12,null, 5,4,5,4,5,1,2,3, 5,4,5,4,5,9,10,null],BASS=[0,-5,0,-5,-7,-5,-7,-5];
+  const calli=(t,f,d,v,det)=>{osc(t,{type:'square',f,d,v:v*.5,a:.005,dest:mix,det,vib:f*.01,vibF:6});osc(t,{type:'triangle',f:f*2,d:d*.8,v:v*.4,dest:mix,det:det*1.3})};
+  let st=0,next=now(),stopped=false;const N=64;
+  const tick=()=>{while(next<AC.currentTime+.15){const s=st%N,pr=s/N,spb=60/(138*(1+pr*.75))/2,t=next,det=pr*pr*120;
+    if(s<N-4){const m=MEL[s%32];if(m!==null)calli(t,C5*Math.pow(2,(m+(s>=32?2:0))/12),spb*.9,.24,rnd(-det,det));
+     if(s%2===0){const bn=BASS[(s/2)%8],bf=65.4*Math.pow(2,bn/12);osc(t,{type:'sawtooth',f:bf,d:spb*.9,v:.45,dest:mix,det:rnd(-det,det)})}else{[4,7].forEach(k=>osc(t,{type:'square',f:261.6*Math.pow(2,k/12),d:spb*.5,v:.08,dest:mix,det:rnd(-det,det)}))}
+     nz(t,{d:.05,v:s%4===2?.25:.06,type:'bandpass',fc:2400,q:1.2,dest:mix});if(pr>.6&&s%2)nz(t+spb/2,{d:.03,v:.12,type:'bandpass',fc:2400,q:1.2,dest:mix})}
+    if(s===N-4){osc(t,{f:1500,f2:250,glide:.6,d:.6,v:.14,dest:mix});nz(t+.55,{d:1.2,v:.4,type:'highpass',fc:3000,dest:mix});osc(t+.55,{type:'sawtooth',f:110,f2:80,d:.5,v:.25,dest:mix});
+     const vv=vowel(mix,[750,1150,2600],[6,8,10]);[0,.14,.28,.42,.56].forEach((k,i)=>{const f0=260*Math.pow(1.12,i);osc(t+.75+k,{type:'sawtooth',f:f0,f2:f0*(i===4?1.8:1.2),glide:.1,d:.12,v:.28,a:.01,dest:vv})})}
+    next+=s===N-1?spb*2.5:spb;st++}};
+  const iv=setInterval(()=>{if(!stopped)tick()},25);return [{stop(){stopped=true;clearInterval(iv)}}]},
+ /* イフリート：歪んだ低い刻みと、金床を打つ音。2小節ごとに炎が吹き上がる */
+ ifrit(dest){const RF=[82.4,82.4,87.3,82.4,98,82.4,87.3,77.8],ws=shaper(5),lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=900;ws.connect(lp);lp.connect(dest);
+  return [seq(100,4,32,(s,t,spb)=>{const q=s%16;
+   if(s%2===0){const n=RF[(s/2)%8];osc(t,{type:'sawtooth',f:n,d:spb*1.7,v:.35,dest:ws});osc(t,{f:n/2,d:spb*1.7,v:.25,dest})}
+   if(q===0||q===10)drum(t,55,.7,.4,dest);if(q===8||(q===4&&s>16))metal(t,880,.12,.7,dest);
+   if(s===0)nz(t,{d:.9,v:.4,type:'lowpass',fc:300,fc2:1800,a:.5,dest});
+   if(Math.random()<.35)nz(t+rnd(0,spb),{d:.012,v:.12,type:'bandpass',fc:rnd(2200,5000),q:2,dest})})]},
+ /* クロノス：チクタクの刻み、振り子の低音、小節の頭に鐘。4小節目の終わりに時間が逆に膨らむ */
+ chronos(dest){const ARP=[110,130.8,164.8,130.8, 98,116.5,146.8,116.5, 103.8,123.5,164.8,123.5, 110,130.8,155.6,207.7];
+  const hum=AC.createOscillator();hum.frequency.value=55;const hg=AC.createGain();hg.gain.value=.12;hum.connect(hg);hg.connect(dest);
+  return [hum,seq(120,2,32,(s,t,spb)=>{const q=s%8;
+   nz(t,{d:.012,v:s%2?.18:.24,type:'bandpass',fc:s%2?1800:2600,q:7,dest});
+   if(s%2===0)osc(t,{type:'triangle',f:ARP[(s/2)%16],d:spb*1.8,v:.22,dest});
+   if(q===0){const f0=s===0?123.5:165;[[1,.16,2.4],[2,.08,1.6],[2.52,.05,1.1],[3.01,.04,.9]].forEach(([r,v,d])=>{osc(t,{f:f0*r,d,v,dest});osc(t,{f:f0*r*1.004,d,v:v*.5,dest})})}
+   if(s===28){const E=t+spb*4;[[1,.14],[2,.07],[3.01,.04]].forEach(([r,v])=>{const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=220*r;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,E-.01);g.gain.setValueAtTime(.0001,E);o.connect(g);g.connect(dest);o.start(t);o.stop(E+.05);track(o)})}})]},
+ /* リージョン：肉と狂気。決まった拍はなく、湿った肉の音、ずれた心音、うめき、早口のささやきが不規則に湧く。下では不安定な唸りが揺れ、ときどき悲鳴が裂ける */
+ legion(dest){const wet=AC.createGain();wet.gain.value=.6;wet.connect(rv('flesh',1.6,.06,1.6,.9));const mix=AC.createGain();mix.connect(dest);mix.connect(wet);
+  const ws=shaper(4),lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=300;ws.connect(lp);lp.connect(mix);
+  const gr=AC.createOscillator();gr.type='sawtooth';gr.frequency.value=48;const gl=AC.createOscillator();gl.frequency.value=.23;const glg=AC.createGain();glg.gain.value=9;gl.connect(glg);glg.connect(gr.frequency);const gl2=AC.createOscillator();gl2.frequency.value=3.7;const gl2g=AC.createGain();gl2g.gain.value=2.5;gl2.connect(gl2g);gl2g.connect(gr.frequency);const gg=AC.createGain();gg.gain.value=.3;gr.connect(gg);gg.connect(ws);
+  const V=[vowel(mix,[480,820,2500],[5,6,8]),vowel(mix,[720,1150,2600],[5,6,8]),vowel(mix,[320,700,2300],[5,6,8]),vowel(mix,[600,1700,2700],[6,8,9])];
+  const pan=x=>{const p=AC.createStereoPanner();p.pan.value=x;p.connect(mix);return p};
+  let stopped=false,tm=null;const ev=()=>{if(stopped)return;const t=now(),r=Math.random();
+   if(r<.3){/* 湿った肉 */const s_=AC.createBufferSource();s_.buffer=nbuf();const f=AC.createBiquadFilter();f.type='lowpass';f.Q.value=6;f.frequency.setValueAtTime(rnd(200,400),t);f.frequency.exponentialRampToValueAtTime(rnd(700,1400),t+.15);f.frequency.exponentialRampToValueAtTime(150,t+.35);const g=AC.createGain();env(g,t,rnd(.3,.5),.02,.35);s_.connect(f);f.connect(g);g.connect(pan(rnd(-.8,.8)));s_.start(t,Math.random());s_.stop(t+.45);track(s_)}
+   else if(r<.45){/* ずれた心音 */const n=Math.random()<.4?3:2;for(let k=0;k<n;k++)drum(t+k*rnd(.13,.3),48,.55-k*.12,.25,mix)}
+   else if(r<.7){/* うめき */const f=rnd(80,200);osc(t,{type:'sawtooth',f,f2:f*rnd(.6,1.4),glide:rnd(.6,1.5),d:rnd(.8,1.6),v:.14,a:.2,dest:V[Math.floor(rnd(0,3))],vib:rnd(3,9),vibF:rnd(4,9)})}
+   else if(r<.88){/* 早口のささやき */const p=pan(rnd(-.9,.9));for(let k=0;k<rnd(4,9);k++)nz(t+k*rnd(.05,.09),{d:rnd(.03,.07),v:rnd(.08,.16),type:'bandpass',fc:rnd(2500,6000),q:rnd(3,8),dest:p})}
+   else if(r<.95){/* 濁った和音が膨らむ */const b=rnd(90,120);[1,1.06,1.19,1.41].forEach((k,i)=>osc(t,{type:'sawtooth',f:b*k,d:2.2,v:.07,a:1.2,dest:V[i%3],det:rnd(-20,20)}))}
+   else{/* 悲鳴が裂ける */const f=rnd(500,700);osc(t,{type:'sawtooth',f,f2:f*1.6,glide:.3,d:.7,v:.16,a:.03,dest:V[3],vib:40,vibF:11})}
+   tm=setTimeout(ev,rnd(140,650))};ev();
+  return [gr,gl,gl2,{stop(){stopped=true;clearTimeout(tm)}}]},
+ /* リヴァイアサン：深い和音がゆっくり満ち引きし、海の底の脈動。2小節ごとに遠くで鯨が鳴く */
+ levi(dest){const wet=AC.createGain();wet.gain.value=.8;wet.connect(DEEP());const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=700;lp.connect(dest);lp.connect(wet);
+  const CH=[[73.4,110,146.8,174.6],[65.4,98,130.8,164.8],[58.3,87.3,116.5,146.8],[65.4,98,130.8,155.6]];
+  const sh=AC.createOscillator();sh.frequency.value=1760;const shg=AC.createGain();shg.gain.value=.012;const tl=AC.createOscillator();tl.frequency.value=.4;const tlg=AC.createGain();tlg.gain.value=.01;tl.connect(tlg);tlg.connect(shg.gain);sh.connect(shg);shg.connect(wet);
+  return [sh,tl,seq(56,2,32,(s,t,spb)=>{const b=Math.floor(s/8),q=s%8;
+   if(q===0){padAt(t,CH[b],spb*8.5,.09,lp,{lp:600,a:1.4});osc(t,{f:CH[b][0]/2,d:spb*7,v:.4,a:.6,dest})}
+   if(q===0||q===4)osc(t,{f:36,f2:30,d:spb*2.5,v:.35,a:.3,dest});
+   if(s===6||s===22){const o=osc(t,{type:'triangle',f:170,d:3,v:.16,a:.6,dest:lp,vib:3,vibF:1.6});o.frequency.setValueAtTime(170,t);o.frequency.linearRampToValueAtTime(220,t+.9);o.frequency.setTargetAtTime(70,t+1.1,.8);osc(t,{f:85,d:2.6,v:.14,a:.6,dest:lp}).frequency.setTargetAtTime(35,t+1.1,.8)}
+   if(Math.random()<.4){const f=rnd(150,400);osc(t+rnd(0,spb),{f,f2:f*2,glide:.06,d:.08,v:.07,dest:lp})}})]},
+ /* ベヒモス：原始の儀式。大小の太鼓が呼び合い、木の拍子木が打ち、男たちの低い詠唱が繰り返す。小節の終わりで太鼓が畳みかけ、4小節ごとに角笛が吠える */
+ behemoth(dest){const wet=AC.createGain();wet.gain.value=.7;wet.connect(rv('cave',4,.05,2,.9));const mix=AC.createGain();mix.connect(dest);mix.connect(wet);
+  const DR=AC.createGain();DR.gain.value=1.9;DR.connect(mix);/* 太鼓は大きく前に */const VA=vowel(mix,[400,800,2500],[6,7,8]),VO=vowel(mix,[350,650,2400],[6,7,8]);
+  const CH=[73.4,73.4,87.3,73.4, 98,87.3,73.4,65.4];
+  const chant=(t,f,d,v)=>{[[1,0],[1,-12],[1,10],[.5,4],[2,-6]].forEach(([k,det],i)=>osc(t+rnd(0,.04),{type:'sawtooth',f:f*k,d,v:v*(k===1?1:.5),a:.08,dest:i%2?VA:VO,det,vib:2,vibF:5}))};
+  return [seq(84,2,64,(s,t,spb,st)=>{const q=s%16;
+   if(q===0||q===6||q===10)tdrum(t,52,.9,1.3,DR);osc(t,{f:38,f2:32,d:.9,v:.35,dest:DR});if(q===3||q===13)tdrum(t,68,.55,.9,DR);if(q===4||q===12){tdrum(t,150,.45,.45,DR,{hit:1.6,open:.7})}
+   if(q===14||q===15){tdrum(t,120,.4,.4,DR,{hit:1.4,open:.7});tdrum(t+spb/2,105,.42,.42,DR,{hit:1.4,open:.7})}
+   if(s%2===1)nz(t,{d:.03,v:.22,type:'bandpass',fc:1300,q:6,dest:mix});
+   if(s%4===0){const f=CH[(s/4)%8];chant(t,f,spb*3.6,.09)}
+   if(s===56&&Math.floor(st/64)%2===0){const hf=AC.createBiquadFilter();hf.type='lowpass';hf.Q.value=4;hf.frequency.setValueAtTime(250,t);hf.frequency.linearRampToValueAtTime(900,t+.6);hf.frequency.linearRampToValueAtTime(300,t+2.4);hf.connect(mix);osc(t,{type:'sawtooth',f:73.4,f2:69.3,glide:2.4,d:2.4,v:.3,a:.3,dest:hf,vib:2,vibF:4});osc(t,{type:'sawtooth',f:110,f2:104,glide:2.4,d:2.2,v:.15,a:.4,dest:hf})}})]},
+};
+/* クロノスは時間が止まっている静けさを残すため、前の控えめな響きのまま */
+for(const k in MUSIC)if(D[k]&&k!=='chronos')D[k].drone=MUSIC[k];
+
+ const KEY={gamble:'loki',time:'chronos'},k_=id=>KEY[id]||id;
+ let cur=null;
+ function music(id){if(!ready())return;const want=id&&D[k_(id)]?id:null;if((cur&&cur.id)===want)return;
+  if(cur){const c=cur,t=AC.currentTime;c.g.gain.setTargetAtTime(.0001,t,.25);setTimeout(()=>{c.nodes.forEach(n=>{try{n.stop()}catch(_){}});try{c.g.disconnect()}catch(_){}},1500);cur=null}
+  if(want){const g=AC.createGain();g.gain.value=.0001;g.connect(MOUT);const sd=AC.createGain();sd.gain.value=.25;g.connect(sd);sd.connect(DREV);const nodes=D[k_(want)].drone(g);nodes.forEach(n=>{if(n.start)try{n.start()}catch(_){}});g.gain.setTargetAtTime(1,AC.currentTime,.6);cur={id:want,g,nodes}}}
+ return {
+  call(id){if(!ready())return;const d=D[k_(id)];if(d&&d.call)try{d.call()}catch(_){}},
+  skill(id,i){if(!ready())return;const d=D[k_(id)];if(d&&d.skills&&d.skills[i])try{d.skills[i][1]()}catch(_){}},
+  music,
+  vol(v){if(MOUT)MOUT.gain.setTargetAtTime(v,AC.currentTime,.3)},
+  playing(){return cur&&cur.id}
+ }})();
 /* 大技の瞬間はBGMを少し下げて、技の音を前に出す */
 function duck(lv,hold){if(!AC||!MUS.dk)return;const t=AC.currentTime,g=MUS.dk.gain;g.cancelScheduledValues(t);g.setValueAtTime(g.value,t);g.setTargetAtTime(lv,t,.03);g.setTargetAtTime(1,t+hold,.35)}
 /* 心音：体力が3割を切るか、寿命が残り5分を切ると鳴り始め、少ないほど速く強くなる */
@@ -520,7 +894,7 @@ function musResolve(){if(!MUS.on)return;const t=AC.currentTime+.05;musPad(t,[146
 function musUpdate(dt,combat,boss){if(!MUS.on)return;const t=AC.currentTime,vol=SET.bgm/80;
  if(combat&&!MUS.wasC){MUS.step=0;MUS.next=t+.05;if(t-MUS.stingT>8){musStinger();MUS.stingT=t}}
  if(!combat&&MUS.wasC){MUS.calm=t;musResolve()}MUS.wasC=combat;
- MUS.g.gain.setTargetAtTime(combat?(boss?.3:.22)*vol:0,t,combat?.4:1.6);
+ MUS.g.gain.setTargetAtTime(combat?(boss?.3:.22)*vol*(G.releaseT>0?.18:1):0,t,combat?.4:1.6);/* 解放中は悪魔の音楽に譲る */
  const playing=combat||t-MUS.calm<4;if(!playing){MUS.next=t+.05;return}
  const sd=60/musTempo(boss)/4;while(MUS.next<t+.2){musStep(MUS.step,MUS.next,boss);MUS.next+=sd;MUS.step++}}
 /* 環境音：地下の低いうなりと水滴 */
@@ -536,6 +910,7 @@ function ambUpdate(dt){if(!AMB.on)return;const want=(G.state!=='play'?.07:G.boss
  const Z=Z_(),A=SET.amb/80,play=G.state==='play'&&!G.paused,t=AC.currentTime;
  if(REV.send)REV.send.gain.setTargetAtTime(Z.cath?.42:Z.cata?.26:Z.cstl?.24:.12,t,1);
  {let c=false;if(play){if(G.bossAwake||G.releaseT>0)c=true;else for(const e of enemies){if(e.st==='dead'||e.st==='sleep'||e.sub)continue;if(Math.hypot(e.pos.x-P.pos.x,e.pos.z-P.pos.z)<18){c=true;break}}}musUpdate(dt,c,!!G.bossAwake)}
+ {const on=G.state==='play'&&!G.paused&&G.releaseT>0&&P.st!=='dead';DSND.music(on?G.demon:null);DSND.vol(on?SET.bgm/80:0)}
  {const hr=P.hp/P.maxHp,lf=G.life;let iv=0;if(play&&P.st!=='dead'){if(hr<.3)iv=.55+hr/.3*.4;if(lf<300){const li=.6+lf/300*.5;iv=iv?Math.min(iv,li):li}}
   if(iv){HB.t-=dt;if(HB.t<=0){HB.t=iv;heartBeat(hr<.15||lf<120?1:.7)}}else HB.t=Math.min(HB.t,.3)}
  // 地帯ごとの音の床：墓所は低い風、大聖堂は水音、森は炎のはぜる音、王城は吹き抜ける風
@@ -4692,7 +5067,8 @@ const FUELC={ziz:[16,20],gamble:[20,18],time:[25,22],levi:[20,16],legion:[20,18]
 function fuelOk(s){if(G.releaseT>0||G.demon==='none'||(DEV.on&&DEV.noCost))return true;let c=(FUELC[G.demon]||[20,20])[s===2?1:0];if(G.demon==='ziz'&&s===1&&dpOn('ziz'))c=0;if(G.gauge>=c)return true;
  if(!G.fuelMsgT||G.time-G.fuelMsgT>1.2){G.fuelMsgT=G.time;showMsg('悪魔の燃料が足りない。剣で戦えば溜まる',1.3);tone(150,.18,'triangle',.05,110);const w=$('gWrap');if(w){w.classList.remove('need');void w.offsetWidth;w.classList.add('need')}}return false}
 function castDemon(moving){if(dmLocked())return;if(G.demon!=='none'&&!fuelOk(moving))return;if(G.demon==='none'){if(!G.noneMsgT||G.time-G.noneMsgT>3){G.noneMsgT=G.time;showMsg('まだどの悪魔とも契約していない。契約の祭壇を探そう',1.8)}return}
- {const K=(CAST_K[G.demon]||{})[moving===1?1:2];HERO.cA=K?{t0:G.time,K}:null}duck(G.releaseT>0?.45:.6,G.releaseT>0?.9:.6);TAP[G.demon](moving)}
+ {const K=(CAST_K[G.demon]||{})[moving===1?1:2];HERO.cA=K?{t0:G.time,K}:null}duck(G.releaseT>0?.45:.6,G.releaseT>0?.9:.6);const n0_=cfx.length,id_=G.demon,rv_=G.releaseT>0&&HERO.df>.45;TAP[G.demon](moving);
+ if(cfx.length>n0_||G.zzDive||P.st==='dive'){/* 試聴室で決めた技の音 */const si=moving===1?0:((id_==='time'||id_==='levi')&&rv_?2:1);DSND.skill(id_,si)}}
 /* ---------- 技を使う瞬間の体（悪魔・技ごと）：一瞬の溜め → 振り抜き（0.1〜0.2秒）→ 余韻。技の効果が出る瞬間と体の決めを近づける ---------- */
 const CAST_K={
  ziz:{/* 急降下：低くかがみ、翼（両腕）を後ろへ引いてから振り上げて跳ぶ */
@@ -4742,7 +5118,7 @@ const CAST_K={
  for(const d in IDX)for(const k in IDX[d])CAST_K[d][k]=calm(CAST_K[d][k],...IDX[d][k])}
 function startRelease(forced){if(!forced&&dmLocked())return;if(G.demon==='none'){if(!G.noneMsgT||G.time-G.noneMsgT>3){G.noneMsgT=G.time;showMsg('まだどの悪魔とも契約していない',1.4)}return}
  /* 解放には燃料が満タン必要（暴走で勝手に解放されるときは要らない）。足りなければ何も起きない */if(!forced&&!(DEV.on&&DEV.noCost)){if(G.gauge<100){showMsg('悪魔の燃料が足りない。満たしてから体を預けろ',1.4);tone(150,.18,'triangle',.05,110);const w=$('gWrap');if(w){w.classList.remove('need');void w.offsetWidth;w.classList.add('need')}return}G.gauge=0}
- const D=DEMONS[G.demon];G.releaseT=D.relDur;$('tint').style.opacity=1;transformScene(D);showMsg(D.relMsg,2);G.shake=.4;G.hitstop=.18;burst(P.pos.clone().setY(1),D.col,40,6,5,1);burst(P.pos.clone().setY(.4),D.dark,30,8,2,1);tfFx(G.demon);nameCard(G.demon);if(MUS.on&&AC){MUS.step=0;MUS.next=AC.currentTime+.05}G.relMax=0;G.relDealt=0;later(1.5,()=>{if(G.state==='play')payment()});/* 解放の代償：変身の見せ場が終わってから払う */G.relCam={t:0,dur:1.4};/* 変身の瞬間、カメラが寄って見上げる */{const big=D.scale>=1.8;for(const e of enemies)if(e.st!=='dead'&&!e.sub&&e.type!=='boss'&&!e.zb&&e.st!=='sleep'&&e.pos.distanceTo(P.pos)<11){e.fearT=big?1.8:1.2;if(e.st==='wind'||e.st==='rec'||e.st==='dash')e.st='chase'}}SFX.rel[G.demon]();say(G.demon,'rel');
+ const D=DEMONS[G.demon];G.releaseT=D.relDur;DSND.call(G.demon);$('tint').style.opacity=1;transformScene(D);showMsg(D.relMsg,2);G.shake=.4;G.hitstop=.18;burst(P.pos.clone().setY(1),D.col,40,6,5,1);burst(P.pos.clone().setY(.4),D.dark,30,8,2,1);tfFx(G.demon);nameCard(G.demon);if(MUS.on&&AC){MUS.step=0;MUS.next=AC.currentTime+.05}G.relMax=0;G.relDealt=0;later(1.5,()=>{if(G.state==='play')payment()});/* 解放の代償：変身の見せ場が終わってから払う */G.relCam={t:0,dur:1.4};/* 変身の瞬間、カメラが寄って見上げる */{const big=D.scale>=1.8;for(const e of enemies)if(e.st!=='dead'&&!e.sub&&e.type!=='boss'&&!e.zb&&e.st!=='sleep'&&e.pos.distanceTo(P.pos)<11){e.fearT=big?1.8:1.2;if(e.st==='wind'||e.st==='rec'||e.st==='dash')e.st='chase'}}SFX.rel[G.demon]();say(G.demon,'rel');
  payment();G.heat=Math.min(140,(G.heat||0)+30);G.chohan=0;if(G.demon==='legion'){lgAdd(10);lgBurst()}
  if(dpOn('gamble')){const ev=Math.random()<.5;G.chohan=ev?2:0;setTimeout(()=>{if(G.state!=='play')return;if(ev){G.releaseT*=2;showMsg('丁 ― 憑依が長く、力が倍になる',2);SFX.parry();burst(P.pos.clone().setY(1.5),0xffd56a,30,5,4,.8)}else{G.releaseT=Math.min(G.releaseT,2);showMsg('半 ― 憑依はすぐ終わり、代償をもう1回払う',2);payment()}},500)}
  G.vs=3;G.relHP=P.hp;G.finT=0;if(G.demon==='time'&&!(DEV.on&&DEV.noCost))G.life=Math.max(1,G.life-90)}
@@ -5317,7 +5693,7 @@ function showPact(f){const el=$('pact');if(!f){el.classList.remove('on');setPaus
 function acceptPact(){const f=G.pactF;if(!f||pv.anim)return;pv.anim={t:0,f};$('pact').classList.add('seal');SFX.seal();setTimeout(()=>babble(f.demon,6),300);
  $('pactGlow').style.background='radial-gradient(circle at 68% 48%,'+hex(DEMONS[f.demon].glow)+' 0%,'+hex(DEMONS[f.demon].col)+'aa 30%,transparent 70%)'}
 function finishPact(){const f=pv.anim.f;pv.anim=null;if(G.releaseT>0)endRelease();
- const old=G.demon;G.demon=f.demon;(G.usedDem=G.usedDem||[]).push(f.demon);G.gauge=0;setDemonLook();
+ const old=G.demon;G.demon=f.demon;(G.usedDem=G.usedDem||[]).push(f.demon);later(.4,()=>DSND.call(f.demon));G.gauge=0;setDemonLook();
  if(old!=='none')burst(new V(f.x,1.5,f.z),DEMONS[old].col,36,3,5,1.1);f.used=true;f.demon=null;buildShrine(f);f.spot.i=0;lightT=0;
  const D=DEMONS[G.demon];showMsg(D.n+'と契約した。代償は'+D.costN,3);say(G.demon,'accept');burst(P.pos.clone().setY(1.2),D.col,30,4,4,.9);
  f.dismiss=true;G.pactF=null;showPact(null)}
