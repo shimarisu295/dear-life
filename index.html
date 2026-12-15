@@ -4619,6 +4619,11 @@ const CAST_K={
   2:[[0,eOut3,{}],[.1,eOut3,{armR:[-1.5,-.1,0],foreR:[-.2,0,0],clavR:[0,.35,0],spine:[.3,0,0]}],[.2,eIO3,{armR:[-1.5,-.1,0],foreR:[-.9,0,0],spine:[.1,0,0]}],
    [.32,eIO3,{armR:[-2.8,0,0],foreR:[-1.3,0,0],clavR:[0,-.15,-.3],spine:[-.3,0,0],chest:[0,-.3,0],head:[-.2,0,0]}],
    [.44,eIn3,{armR:[-1.3,.6,0],foreR:[-.1,0,0],clavR:[0,.35,.05],spine:[.4,.2,0],chest:[0,.4,0],head:[0,-.3,0]}],[.62,eIO3,{}]]}};
+/* 落ち着かせる：途中の細かい段を省き、「溜め → 決め → 決めのまま止まる → ゆっくり戻る」の4段だけにする。振れ幅も少し小さく */
+{const sc=(o,f)=>{const r={};for(const n in o)r[n]=Array.isArray(o[n])?o[n].map(v=>v*f):o[n]*f;return r};
+ const calm=(K,ai,si)=>{const A=sc(K[ai][2],.85),S=sc(K[si][2],.9);return [[0,eOut3,{}],[.16,eOut3,A],[.28,eIn3,S],[.56,eLin,S],[.92,eIO3,{}]]};
+ const IDX={ziz:{1:[1,2],2:[1,2]},gamble:{1:[1,2],2:[1,2]},time:{1:[1,2],2:[1,2]},levi:{1:[1,3]},legion:{1:[1,2],2:[1,3]},behemoth:{1:[1,2],2:[1,1]},ifrit:{1:[1,2],2:[3,4]}};
+ for(const d in IDX)for(const k in IDX[d])CAST_K[d][k]=calm(CAST_K[d][k],...IDX[d][k])}
 function startRelease(forced){if(!forced&&dmLocked())return;if(G.demon==='none'){if(!G.noneMsgT||G.time-G.noneMsgT>3){G.noneMsgT=G.time;showMsg('まだどの悪魔とも契約していない',1.4)}return}
  /* 解放には燃料が満タン必要（暴走で勝手に解放されるときは要らない）。足りなければ何も起きない */if(!forced&&!(DEV.on&&DEV.noCost)){if(G.gauge<100){showMsg('悪魔の燃料が足りない。満たしてから体を預けろ',1.4);tone(150,.18,'triangle',.05,110);const w=$('gWrap');if(w){w.classList.remove('need');void w.offsetWidth;w.classList.add('need')}return}G.gauge=0}
  const D=DEMONS[G.demon];G.releaseT=D.relDur;$('tint').style.opacity=1;transformScene(D);showMsg(D.relMsg,2);G.shake=.4;G.hitstop=.18;burst(P.pos.clone().setY(1),D.col,40,6,5,1);burst(P.pos.clone().setY(.4),D.dark,30,8,2,1);tfFx(G.demon);nameCard(G.demon);if(MUS.on&&AC){MUS.step=0;MUS.next=AC.currentTime+.05}G.relMax=0;G.relDealt=0;later(1.5,()=>{if(G.state==='play')payment()});/* 解放の代償：変身の見せ場が終わってから払う */G.relCam={t:0,dur:1.4};/* 変身の瞬間、カメラが寄って見上げる */{const big=D.scale>=1.8;for(const e of enemies)if(e.st!=='dead'&&!e.sub&&e.type!=='boss'&&!e.zb&&e.st!=='sleep'&&e.pos.distanceTo(P.pos)<11){e.fearT=big?1.8:1.2;if(e.st==='wind'||e.st==='rec'||e.st==='dash')e.st='chase'}}SFX.rel[G.demon]();say(G.demon,'rel');
