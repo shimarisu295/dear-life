@@ -1217,7 +1217,7 @@ const HERO_MDL={parts:[["spine","cloth",1692],["spine","metal",192],["chest","cl
    古い部品は隠し、鞘だけ残す（抜刀・納刀で使うため） */
 /* 主人公の汚れと傷：点で拾う低解像度の絵（PS1風）。外套は色ごと絵に描く */
 const HTX={};
-function heroTex(kind){if(HTX[kind])return HTX[kind];const S=kind==='cloak'?256:128,c=document.createElement('canvas');c.width=c.height=S;const x=c.getContext('2d');let sd={cloak:11,grime:23,metal:37}[kind];const R=()=>{sd=(sd*16807)%2147483647;return sd/2147483647};
+function heroTex(kind){if(HTX[kind])return HTX[kind];const S=kind==='cloak'?256:128,UP=kind==='cloak'?4:1,c=document.createElement('canvas');c.width=c.height=S*UP;const x=c.getContext('2d');x.scale(UP,UP);/* マントは印を細かく描けるよう4倍の細かさで持つ（模様そのものは同じ） */let sd={cloak:11,grime:23,metal:37}[kind];const R=()=>{sd=(sd*16807)%2147483647;return sd/2147483647};
  const blot=(cx,cy,r,col,n)=>{x.fillStyle=col;for(let i=0;i<n;i++){const a=R()*6.28,d=R()*r;x.beginPath();x.arc(cx+Math.cos(a)*d,cy+Math.sin(a)*d*.8,r*(.15+R()*.35),0,7);x.fill()}};
  if(kind==='cloak'){/* 上が肩、下が裾（v=0 が裾） */
   x.fillStyle='#2f2b26';x.fillRect(0,0,S,S);
@@ -5604,15 +5604,47 @@ function drawMark(x,id){x.lineCap='round';x.lineJoin='round';const C=(cx,cy,r)=>
   x.fillStyle='#1a120a';E(41,44,6,5,.3);x.fill();E(59,44,6,5,-.3);x.fill();x.beginPath();x.moveTo(50,52);x.lineTo(47,60);x.lineTo(53,60);x.closePath();x.fill();for(let k=0;k<4;k++)x.fillRect(43+k*4,65,2,6)}
  else if(id==='ifrit'){/* 焼き印の手形：縁が黒く焦げ、中は橙 */const shapes=c=>{x.fillStyle=c;x.strokeStyle=c;E(50,62,18,20);x.fill();x.lineWidth=9;[[38,48,33,22],[46,44,45,16],[54,44,56,17],[62,48,66,24]].forEach(([a,b,cx,d])=>{x.beginPath();x.moveTo(a,b);x.lineTo(cx,d);x.stroke()});x.beginPath();x.moveTo(33,64);x.lineTo(20,52);x.stroke()};
   x.save();x.lineWidth=16;shapes('#0c0603');x.restore();x.save();shapes('#e8762e');x.restore();x.fillStyle='#ffb060';E(50,64,8,9);x.fill()}}
-let CLK=null;
-function cloakMark(id,a){const tx=HERO&&HERO.m&&HERO.m.cloak.map;if(!tx||!tx.image||!tx.image.getContext)return;const cv=tx.image,x=cv.getContext('2d');
- if(!CLK){CLK=document.createElement('canvas');CLK.width=cv.width;CLK.height=cv.height;CLK.getContext('2d').drawImage(cv,0,0);tx.wrapS=THREE.RepeatWrapping}
- x.drawImage(CLK,0,0);if(id&&id!=='none'&&a>0){/* 背中の中央は模様の左右の端にまたがるので、両端に半分ずつ描く */for(const cx of [0,cv.width]){x.save();x.globalAlpha=Math.min(1,a);x.translate(cx,80*cv.height/256);x.scale(.42*cv.width/256,.62*cv.height/256);x.translate(-50,-50);drawMark(x,id);x.restore()}}tx.needsUpdate=true}
+let CLK=null;const MKC={ziz:'#b8c4d0',gamble:'#d0a848',time:'#f4d68a',levi:'#3fc7bc',legion:'#b83044',behemoth:'#c8a878',ifrit:'#e8762e'};
+/* 外枠：二重の細い円環と、そのあいだに刻まれた古い文字 */
+function markFrame(x,col,id){x.strokeStyle=col;x.lineCap='round';x.lineWidth=1.4;x.beginPath();x.arc(50,50,48,0,7);x.stroke();x.lineWidth=.8;x.beginPath();x.arc(50,50,43.5,0,7);x.stroke();
+ let sd=[...id].reduce((a,c)=>a*31+c.charCodeAt(0),7)%2147483647||1;const r=()=>{sd=(sd*16807)%2147483647;return sd/2147483647};x.lineWidth=.9;
+ for(let k=0;k<20;k++){const a=k/20*Math.PI*2+.08,cx=50+Math.sin(a)*45.8,cy=50-Math.cos(a)*45.8;x.save();x.translate(cx,cy);x.rotate(a);const n=2+Math.floor(r()*2);x.beginPath();for(let q=0;q<n;q++){const t=r();if(t<.35){x.moveTo(-1.4+q*1.2,-1.5);x.lineTo(-1.4+q*1.2,1.5)}else if(t<.7){x.moveTo(-1.6,-1.4+q*1.3);x.lineTo(1.6,1.4-q*1.3)}else{x.moveTo(-1.5,1.4);x.lineTo(0,-1.5);x.lineTo(1.5,1.4)}}x.stroke();x.restore()}}
+/* 一色の影絵にする */
+function silhouette(src,col){const c=document.createElement('canvas');c.width=src.width;c.height=src.height;const x=c.getContext('2d');x.drawImage(src,0,0);x.globalCompositeOperation='source-in';x.fillStyle=col;x.fillRect(0,0,c.width,c.height);return c}
+const MKCACHE={};
+/* 印を作る：図柄→外枠→上の縁の明るさと下の縁の暗さ（2〜3段の陰影）→かすれ・擦り切れ */
+function buildMark(id){if(MKCACHE[id])return MKCACHE[id];const Z=4,N=100*Z,B=document.createElement('canvas');B.width=B.height=N;const b=B.getContext('2d');b.scale(Z,Z);drawMark(b,id);markFrame(b,MKC[id]||'#ccc',id);
+ const M=document.createElement('canvas');M.width=M.height=N;const m=M.getContext('2d');
+ m.drawImage(B,0,0);
+ {const H=silhouette(B,'rgba(255,248,230,.85)'),h=H.getContext('2d');h.globalCompositeOperation='destination-out';h.drawImage(B,3,3);m.save();m.globalCompositeOperation='source-atop';m.globalAlpha=.55;m.drawImage(H,0,0);m.restore()}
+ {const D=silhouette(B,'rgba(0,0,0,.9)'),d=D.getContext('2d');d.globalCompositeOperation='destination-out';d.drawImage(B,-4,-4);m.save();m.globalCompositeOperation='source-atop';m.globalAlpha=.6;m.drawImage(D,0,0);m.restore()}
+ /* 塗りのかすれ：細かい抜け、擦れた横筋、欠け */
+ let sd=[...id].reduce((a,c)=>a*17+c.charCodeAt(0),3)%2147483647||1;const r=()=>{sd=(sd*16807)%2147483647;return sd/2147483647};
+ m.save();m.globalCompositeOperation='destination-out';for(let k=0;k<2600;k++){m.globalAlpha=.25+r()*.6;m.fillRect(r()*N,r()*N,1+r()*2.5,1+r()*2.5)}
+ for(let k=0;k<26;k++){m.globalAlpha=.2+r()*.35;const y=r()*N,x0=r()*N;m.fillRect(x0,y,20+r()*90,1+r()*2)}
+ for(let k=0;k<7;k++){m.globalAlpha=.7;m.beginPath();m.arc(r()*N,r()*N,3+r()*9,0,7);m.fill()}m.restore();
+ /* 布になじませる：印の部分にだけ、織り目・ひだの影・汚れを重ねる */
+ m.save();m.globalCompositeOperation='source-atop';
+ for(let i=0;i<N;i+=8){m.fillStyle=`rgba(0,0,0,${.05+r()*.12})`;m.fillRect(i,0,4,N)}
+ for(let k=0;k<4;k++){const xx=r()*N,w=24+r()*48,g=m.createLinearGradient(xx,0,xx+w,0);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(.5,'rgba(0,0,0,.25)');g.addColorStop(1,'rgba(0,0,0,0)');m.fillStyle=g;m.fillRect(xx,0,w,N)}
+ for(let k=0;k<14;k++){m.fillStyle=`rgba(${40+r()*30|0},${30+r()*20|0},20,${.14+r()*.18})`;m.beginPath();m.arc(r()*N,r()*N,6+r()*22,0,7);m.fill()}
+ m.restore();
+ return MKCACHE[id]=M}
+function cloakMark(id,a){const tx=HERO&&HERO.m&&HERO.m.cloak.map;if(!tx||!tx.image||!tx.image.getContext)return;const cv=tx.image,x=cv.getContext('2d'),W=cv.width,H=cv.height,u=W/256;x.setTransform(1,0,0,1,0,0);
+ if(!CLK){CLK=document.createElement('canvas');CLK.width=W;CLK.height=H;CLK.getContext('2d').drawImage(cv,0,0)}
+ x.drawImage(CLK,0,0);
+ if(id&&id!=='none'&&a>0){const M=buildMark(id),mw=42*u,mh=62*u,cy=80*u;
+  /* 背中の中央は模様の左右の端にまたがるので、両端に半分ずつ描く */
+  for(const cx of [0,W]){x.save();x.globalAlpha=Math.min(1,a);
+   x.shadowColor=MKC[id]||'#888';x.shadowBlur=6*u;x.globalAlpha=Math.min(1,a)*.35;x.drawImage(M,cx-mw/2,cy-mh/2,mw,mh);/* 染料のにじみ */
+   x.shadowBlur=0;x.globalAlpha=Math.min(1,a);x.drawImage(M,cx-mw/2,cy-mh/2,mw,mh);
+   x.restore()}}
+ tx.needsUpdate=true}
 /* 契約の瞬間：背中に印が光って浮かび、0.8秒で布に染み込む */
 function cloakBurn(id){const D=DEMONS[id];if(!D||id==='none'||!HERO.r)return;cloakMark(id,0);
- const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');x.scale(1.28,1.28);drawMark(x,id);x.globalCompositeOperation='source-in';x.fillStyle='#ffffff';x.fillRect(0,0,100,100);
+ const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.scale(2.56,2.56);drawMark(x,id);markFrame(x,'#fff',id);x.globalCompositeOperation='source-in';x.fillStyle='#ffffff';x.fillRect(0,0,100,100);
  const tex=new THREE.CanvasTexture(c),mat=new THREE.MeshBasicMaterial({map:tex,color:D.glow,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
- const pl=new THREE.Mesh(gc('cmarkPl',()=>new THREE.PlaneGeometry(1,1)),mat);pl.scale.set(.34,.4,1);pl.position.set(0,-.2,-.33);pl.rotation.y=Math.PI;HERO.r.chest.add(pl);
+ const pl=new THREE.Mesh(gc('cmarkPl',()=>new THREE.PlaneGeometry(1,1)),mat);pl.scale.set(.36,.44,1);pl.position.set(0,-.2,-.33);pl.rotation.y=Math.PI;HERO.r.chest.add(pl);
  tone(180,.5,'sawtooth',.04,90);noise(.4,.15,900,1,'bandpass');let last=-1;
  cfx.push({t:0,dur:1.1,up:f=>{const k=f.t;mat.opacity=k<.25?k/.25*1.4:Math.max(0,1.4*(1-(k-.25)/.85));const st=Math.floor(k*12);if(st!==last){last=st;cloakMark(id,Math.min(1,k/.8))}},done:()=>{HERO.r.chest.remove(pl);mat.dispose();tex.dispose();cloakMark(G.demon,1)}})}
 function setDemonLook(){cloakMark(G.demon,1);const D=DEMONS[G.demon],H_=HERO;for(const o of H_.recolor){if(o.mt===H_.m.cloak)o.mt.emissive.setHex(D.col);else o.mt.emissive.setHex(new THREE.Color(D.emi).multiplyScalar(.6).getHex())}showSwX(H_,G.demon);H_.m.blade.emissive.setHex(D.col);H_.dm.color.setHex(D.dark);H_.dm.emissive.setHex(D.emi);H_.glow.color.setHex(D.glow);
