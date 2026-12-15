@@ -5645,15 +5645,18 @@ function drawMark(x,id){x.lineCap='round';x.lineJoin='round';
   x.beginPath();x.moveTo(50,49);x.lineTo(46.5,57);x.lineTo(50,56);x.lineTo(53.5,57);x.closePath();F('#1a0e06');
   x.beginPath();x.rect(41.5,63,17,7);F('#efe0c0');for(let k=1;k<5;k++)Ln([[41.5+k*3.4,63],[41.5+k*3.4,70]],.7,dk);Ln([[41.5,66.5],[58.5,66.5]],.5,dk);x.beginPath();x.rect(41.5,63,17,7);S(dk,.7)
   Ln([[60,27],[57,33],[61,37]],.9,dk);Ln([[38,48],[35,53]],.8,dk);Ln([[44,72],[42,76]],.8,dk);Ln([[56,72],[58,76]],.8,dk)}
- else if(id==='ifrit'){/* 魔神のランプ：真鍮の胴に刻んだ模様。注ぎ口から立ちのぼる炎が、途中で2本の角に分かれる */
+ else if(id==='ifrit'){/* 魔神のランプ：真鍮の胴に刻んだ模様。注ぎ口から炎が立ちのぼる */
+  x.save();x.translate(50,52);x.scale(.86,.86);x.translate(-55,-50);/* 枠の中に収める */
   const br='#d0a050',dk='#5a3a14',lt='#f4d890';
   /* 炎（ランプより後ろに描く） */
   const g=x.createLinearGradient(0,70,0,8);g.addColorStop(0,'#ff5a10');g.addColorStop(.5,'#ff9a30');g.addColorStop(1,'#ffd870');
-  x.beginPath();x.moveTo(78,64);x.bezierCurveTo(84,54,70,50,66,44);x.bezierCurveTo(62,38,64,32,60,28);
-  x.bezierCurveTo(66,24,74,18,72,8);x.bezierCurveTo(70,16,62,20,55,24);x.bezierCurveTo(52,22,48,22,45,24);x.bezierCurveTo(38,20,30,16,28,8);x.bezierCurveTo(26,18,34,24,40,28);
-  x.bezierCurveTo(37,34,44,40,52,46);x.bezierCurveTo(60,52,70,56,72,64);x.closePath();x.fillStyle=g;x.fill();S('#7a1a06',1.1);
-  x.beginPath();x.moveTo(74,62);x.bezierCurveTo(76,56,66,52,61,46);x.bezierCurveTo(58,42,58,36,55,32);x.bezierCurveTo(53,36,54,42,58,47);x.bezierCurveTo(64,53,70,56,74,62);F('#ffe8a0');
-  for(const [ex,ey,er] of [[36,14,1],[70,30,.9],[80,46,1.1],[24,26,.8],[62,12,.8]]){C(ex,ey,er);F('#ffb050')}
+  /* 注ぎ口から立ちのぼる炎：根元は細く、揺らぎながら上へ伸びて先がとがる。横に小さな炎の舌が2つ */
+  x.beginPath();x.moveTo(77,62);x.bezierCurveTo(70,54,64,48,66,38);x.bezierCurveTo(67,30,62,26,64,16);x.bezierCurveTo(65,10,68,7,70,4);
+  x.bezierCurveTo(70,12,76,16,76,24);x.bezierCurveTo(76,30,82,34,82,42);x.bezierCurveTo(83,50,84,56,83,62);x.closePath();x.fillStyle=g;x.fill();S('#7a1a06',1.1);
+  x.beginPath();x.moveTo(66,40);x.bezierCurveTo(60,36,58,30,60,24);x.bezierCurveTo(61,30,64,33,67,35);x.closePath();x.fillStyle=g;x.fill();S('#7a1a06',.9);
+  x.beginPath();x.moveTo(82,46);x.bezierCurveTo(88,42,89,36,87,30);x.bezierCurveTo(86,36,83,39,81,40);x.closePath();x.fillStyle=g;x.fill();S('#7a1a06',.9);
+  x.beginPath();x.moveTo(79,60);x.bezierCurveTo(74,54,71,48,72,40);x.bezierCurveTo(73,33,70,28,71,20);x.bezierCurveTo(74,27,77,32,77,40);x.bezierCurveTo(78,48,80,54,79,60);x.closePath();F('#ffe8a0');
+  for(const [ex,ey,er] of [[58,14,1],[84,20,.9],[90,48,1.1],[56,34,.8],[78,6,.8]]){C(ex,ey,er);F('#ffb050')}
   /* ランプ */
   x.beginPath();x.moveTo(26,70);x.quadraticCurveTo(28,60,50,60);x.quadraticCurveTo(66,60,72,64);x.quadraticCurveTo(78,62,82,60);x.lineTo(80,64);x.quadraticCurveTo(74,70,68,73);x.quadraticCurveTo(50,80,32,76);x.quadraticCurveTo(26,74,26,70);x.closePath();F(br);S(dk,1.1);
   x.beginPath();x.arc(28,69,7,Math.PI*.5,Math.PI*1.5);S(br,2.8);x.beginPath();x.arc(28,69,7,Math.PI*.5,Math.PI*1.5);S(dk,.6);
@@ -5661,7 +5664,7 @@ function drawMark(x,id){x.lineCap='round';x.lineJoin='round';
   x.beginPath();x.moveTo(43,76.5);x.lineTo(42,82);x.lineTo(56,82);x.lineTo(55,76.5);x.closePath();F(br);S(dk,.9);Ln([[40,83],[58,83]],1.6,dk);
   x.beginPath();x.moveTo(30,67);x.quadraticCurveTo(50,72,70,66);S(dk,.8);x.beginPath();x.moveTo(31,71);x.quadraticCurveTo(50,76,68,70);S(dk,.6);
   for(let k=0;k<6;k++){C(35+k*6.4,69+Math.sin(k)*.6,.9);F(dk)}
-  x.beginPath();x.moveTo(32,64);x.quadraticCurveTo(44,61,56,62);S(lt,1.2)}}
+  x.beginPath();x.moveTo(32,64);x.quadraticCurveTo(44,61,56,62);S(lt,1.2);x.restore()}}
 let CLK=null;const MKC={ziz:'#b8c4d0',gamble:'#d0a848',time:'#f4d68a',levi:'#3fc7bc',legion:'#b83044',behemoth:'#c8a878',ifrit:'#e8a050'};
 /* 外枠：二重の細い円環と、そのあいだに刻まれた古い文字 */
 function markFrame(x,col,id){x.strokeStyle=col;x.lineCap='round';x.lineWidth=1.4;x.beginPath();x.arc(50,50,48,0,7);x.stroke();x.lineWidth=.8;x.beginPath();x.arc(50,50,43.5,0,7);x.stroke();
