@@ -5582,34 +5582,6 @@ function animSwX(h,d){const S=h.swX,t=G.time;if(S.ziz.visible)S.zzRib.rotation.y
 
 /* ===== マントの印：契約している悪魔の印を、マントの背中の中央（直径30cmほど）に描く。契約の瞬間に光って焼き付く ===== */
 
-/* イフリートの印の炎（注ぎ口の先が (80,60)）。形の候補を切り替えられる */
-let IFR_V='C';
-function ifrFlame(x,g,v){const S=(c,w)=>{x.strokeStyle=c;x.lineWidth=w;x.stroke()},core='#ffe8a0',ol='#7a1a06';x.fillStyle=g;
- if(v==='A'){/* ろうそくの炎：静かなしずく形、外に淡い光の輪 */
-  x.save();x.globalAlpha=.25;x.beginPath();x.ellipse(80,40,13,22,0,0,7);x.fillStyle='#ffb050';x.fill();x.restore();
-  x.beginPath();x.moveTo(80,60);x.bezierCurveTo(70,56,70,40,80,18);x.bezierCurveTo(90,40,90,56,80,60);x.fillStyle=g;x.fill();S(ol,1.1);
-  x.beginPath();x.moveTo(80,58);x.bezierCurveTo(75,54,75,44,80,32);x.bezierCurveTo(85,44,85,54,80,58);x.fillStyle=core;x.fill()}
- else if(v==='B'){/* 三つ又の焚き火の炎：真ん中が高く、両脇が低い */
-  x.beginPath();x.moveTo(70,60);x.bezierCurveTo(64,52,66,44,70,38);x.bezierCurveTo(70,44,73,46,75,46);x.bezierCurveTo(72,36,76,24,80,12);x.bezierCurveTo(84,24,88,36,85,46);
-  x.bezierCurveTo(87,46,90,44,90,38);x.bezierCurveTo(94,44,96,52,90,60);x.closePath();x.fillStyle=g;x.fill();S(ol,1.1);
-  x.beginPath();x.moveTo(75,59);x.bezierCurveTo(72,52,76,44,80,30);x.bezierCurveTo(84,44,88,52,85,59);x.closePath();x.fillStyle=core;x.fill()}
- else if(v==='C'){/* 荒々しく渦を巻く炎：S字に揺れる太い芯に、上向きに反った炎の舌を何枚も重ね、先は大きく巻き込む。ちぎれた火の欠片と火の粉が舞う。外は暗い赤、中は橙、芯は明るい黄 */
-  let sd=11;const r=()=>{sd=(sd*16807)%2147483647;return sd/2147483647};
-  const sp=t=>[78+Math.sin(t*Math.PI*1.4)*10,62-t*46];
-  const T=[];for(let k=0;k<11;k++){const t=.04+k*.085,sd_=k%2?1:-1;T.push({t,sz:(23-k*1.5)*(.8+r()*.4),ang:sd_*(.12+r()*.28),bend:sd_*(.6+r()*.5),off:sd_*(3.5+r()*2.5)})}
-  const tongue=(t,sz,ang,bend,sc,off)=>{const [bx,by]=sp(t);x.save();x.translate(bx+(off||0),by);x.rotate(ang);const L=sz*sc,W=sz*.42*sc;
-   x.beginPath();x.moveTo(-W,0);x.bezierCurveTo(-W*1.1,-L*.45,bend*W*1.4-W*.2,-L*.7,bend*W*1.8,-L);x.bezierCurveTo(bend*W*.6+W*.5,-L*.62,W*1.1,-L*.4,W,0);x.closePath();x.fill();x.restore()};
-  const spine=(w)=>{x.lineCap='round';x.lineWidth=w;x.beginPath();for(let k=0;k<=24;k++){const [px,py]=sp(k/24);k?x.lineTo(px,py):x.moveTo(px,py)}x.stroke();
-   const [tx,ty]=sp(1);x.lineWidth=w*.6;x.beginPath();x.arc(tx+5,ty-1,5,Math.PI*.95,Math.PI*2.5);x.stroke()};
-  const layer=(sc,col,w)=>{x.fillStyle=col;x.strokeStyle=col;spine(w);for(const q of T)tongue(q.t,q.sz,q.ang,q.bend,sc,q.off)};
-  layer(1.22,'#8a1606',10);layer(1,'#d84a10',7);x.save();x.globalCompositeOperation='source-atop';{const g2=x.createLinearGradient(0,62,0,6);g2.addColorStop(0,'#ffc050');g2.addColorStop(.45,'#ff7a20');g2.addColorStop(1,'#c8300c');x.fillStyle=g2}x.fillRect(50,0,50,70);x.restore();
-  x.fillStyle=core;x.strokeStyle=core;x.lineCap='round';x.lineWidth=3.2;x.beginPath();for(let k=0;k<=16;k++){const [px,py]=sp(k/24);k?x.lineTo(px,py):x.moveTo(px,py)}x.stroke();for(const q of T.slice(0,7))tongue(q.t,q.sz*.5,q.ang*.8,q.bend,.9,q.off*.5);
-  for(const [fx,fy,fs,fa] of [[95,24,3.6,.5],[64,18,3,-.55],[90,4,2.4,.25]]){x.save();x.translate(fx,fy);x.rotate(fa);x.beginPath();x.moveTo(0,fs);x.bezierCurveTo(-fs*.8,fs*.2,-fs*.3,-fs,0,-fs*1.7);x.bezierCurveTo(fs*.4,-fs*.8,fs*.8,fs*.2,0,fs);x.fillStyle='#ff8a2a';x.fill();S(ol,.8);x.restore()}
-  for(let k=0;k<10;k++){x.beginPath();x.arc(62+r()*36,4+r()*46,.6+r()*.9,0,7);x.fillStyle=r()<.5?'#ffb050':'#ffd870';x.fill()}}
- else{/* 細い炎の柱：まっすぐ高く噴き上がり、まわりを火の粉がらせんに巻く */
-  x.beginPath();x.moveTo(77,61);x.bezierCurveTo(75,46,77,26,79,4);x.bezierCurveTo(81,26,85,46,83,61);x.closePath();x.fillStyle=g;x.fill();S(ol,1.1);
-  x.beginPath();x.moveTo(79,60);x.bezierCurveTo(78.5,46,79.5,30,80,16);x.bezierCurveTo(80.5,30,81.5,46,81,60);x.closePath();x.fillStyle=core;x.fill();
-  for(let k=0;k<9;k++){const t=k/9,yy=56-t*48,xx=80+Math.sin(t*12)*(7-t*4);x.beginPath();x.arc(xx,yy,1.1-t*.4,0,7);x.fillStyle='#ffb050';x.fill()}}}
 function drawMark(x,id){x.lineCap='round';x.lineJoin='round';
  const C=(cx,cy,r)=>{x.beginPath();x.arc(cx,cy,r,0,7)},E=(cx,cy,rx,ry,a)=>{x.beginPath();x.ellipse(cx,cy,rx,ry,a||0,0,7)},
   Ln=(pts,w,col)=>{x.strokeStyle=col;x.lineWidth=w;x.beginPath();x.moveTo(pts[0][0],pts[0][1]);for(let k=1;k<pts.length;k++)x.lineTo(pts[k][0],pts[k][1]);x.stroke()},
@@ -5674,21 +5646,20 @@ function drawMark(x,id){x.lineCap='round';x.lineJoin='round';
   x.beginPath();x.moveTo(50,49);x.lineTo(46.5,57);x.lineTo(50,56);x.lineTo(53.5,57);x.closePath();F('#1a0e06');
   x.beginPath();x.rect(41.5,63,17,7);F('#efe0c0');for(let k=1;k<5;k++)Ln([[41.5+k*3.4,63],[41.5+k*3.4,70]],.7,dk);Ln([[41.5,66.5],[58.5,66.5]],.5,dk);x.beginPath();x.rect(41.5,63,17,7);S(dk,.7)
   Ln([[60,27],[57,33],[61,37]],.9,dk);Ln([[38,48],[35,53]],.8,dk);Ln([[44,72],[42,76]],.8,dk);Ln([[56,72],[58,76]],.8,dk)}
- else if(id==='ifrit'){/* 魔神のランプ：真鍮の胴に刻んだ模様。注ぎ口から炎が立ちのぼる */
-  x.save();x.translate(50,52);x.scale(.86,.86);x.translate(-55,-50);/* 枠の中に収める */
-  const br='#d0a050',dk='#5a3a14',lt='#f4d890';
-  /* 炎（ランプより後ろに描く） */
-  const g=x.createLinearGradient(0,70,0,8);g.addColorStop(0,'#ff5a10');g.addColorStop(.5,'#ff9a30');g.addColorStop(1,'#ffd870');
-  ifrFlame(x,g,IFR_V);
-  if(IFR_V!=='D'&&IFR_V!=='C')for(const [ex,ey,er] of [[70,16,1],[92,24,.9],[94,46,1],[68,34,.8]]){C(ex,ey,er);F('#ffb050')}
-  /* ランプ */
-  x.beginPath();x.moveTo(26,70);x.quadraticCurveTo(28,60,50,60);x.quadraticCurveTo(66,60,72,64);x.quadraticCurveTo(78,62,82,60);x.lineTo(80,64);x.quadraticCurveTo(74,70,68,73);x.quadraticCurveTo(50,80,32,76);x.quadraticCurveTo(26,74,26,70);x.closePath();F(br);S(dk,1.1);
-  x.beginPath();x.arc(28,69,7,Math.PI*.5,Math.PI*1.5);S(br,2.8);x.beginPath();x.arc(28,69,7,Math.PI*.5,Math.PI*1.5);S(dk,.6);
-  x.beginPath();x.moveTo(40,61);x.quadraticCurveTo(48,52,56,61);x.closePath();F(br);S(dk,.9);C(48,53.5,2);F(br);C(48,53.5,2);S(dk,.7);
-  x.beginPath();x.moveTo(43,76.5);x.lineTo(42,82);x.lineTo(56,82);x.lineTo(55,76.5);x.closePath();F(br);S(dk,.9);Ln([[40,83],[58,83]],1.6,dk);
-  x.beginPath();x.moveTo(30,67);x.quadraticCurveTo(50,72,70,66);S(dk,.8);x.beginPath();x.moveTo(31,71);x.quadraticCurveTo(50,76,68,70);S(dk,.6);
-  for(let k=0;k<6;k++){C(35+k*6.4,69+Math.sin(k)*.6,.9);F(dk)}
-  x.beginPath();x.moveTo(32,64);x.quadraticCurveTo(44,61,56,62);S(lt,1.2);x.restore()}}
+ else if(id==='ifrit'){/* 燃える太陽：明るい円盤のまわりから、渦を巻くように反った炎の舌が噴き出す（長短交互）。円盤の表面には縁ぞいの渦の筋と細かな粒 */
+  const cx=50,cy=50,R0=19;let sd=29;const r=()=>{sd=(sd*16807)%2147483647;return sd/2147483647};
+  const T=[];for(let k=0;k<16;k++)T.push({a:k/16*Math.PI*2+r()*.08,L:(k%2?9:16)+r()*4,w:(k%2?4:5.5)+r()*1.2,b:.55+r()*.3});
+  const tongue=(q,sc,col)=>{x.save();x.translate(cx,cy);x.rotate(q.a);x.translate(0,-R0+1.5);const L=q.L*sc,w=q.w*sc;
+   x.beginPath();x.moveTo(-w,2);x.bezierCurveTo(-w,-L*.45,q.b*w*1.2,-L*.65,q.b*w*2.2,-L);x.bezierCurveTo(q.b*w*.6+w*.4,-L*.55,w*1.1,-L*.3,w,2);x.closePath();x.fillStyle=col;x.fill();x.restore()};
+  for(const q of T)tongue(q,1.18,'#8a1606');
+  {const g=x.createRadialGradient(cx,cy,R0,cx,cy,R0+20);g.addColorStop(0,'#ffb040');g.addColorStop(.6,'#ff6a1a');g.addColorStop(1,'#c8300c');for(const q of T)tongue(q,1,g)}
+  for(const q of T)tongue({...q,w:q.w*.45,L:q.L*.55},1,'#ffe08a');
+  {const g=x.createRadialGradient(cx-5,cy-6,2,cx,cy,R0);g.addColorStop(0,'#fff6c8');g.addColorStop(.45,'#ffd060');g.addColorStop(.85,'#ff9a30');g.addColorStop(1,'#e86a18');x.beginPath();x.arc(cx,cy,R0,0,7);x.fillStyle=g;x.fill()}
+  x.beginPath();x.arc(cx,cy,R0,0,7);S('#8a2a08',1.4);x.beginPath();x.arc(cx,cy,R0-2.5,0,7);S('rgba(255,240,190,.6)',.8);
+  x.lineCap='round';for(let k=0;k<7;k++){const a0=k/7*Math.PI*2+r()*.4;x.beginPath();x.arc(cx,cy,15.5+r()*1.5,a0,a0+.45+r()*.3);S('rgba(200,80,16,.5)',1.2)}/* 縁ぞいの渦の筋 */
+  for(let k=0;k<46;k++){const a=r()*6.28,d=Math.sqrt(r())*14;x.beginPath();x.arc(cx+Math.cos(a)*d,cy+Math.sin(a)*d,.35+r()*.5,0,7);x.fillStyle=r()<.5?'rgba(255,250,220,.55)':'rgba(210,100,20,.45)';x.fill()}/* 表面の粒 */
+  for(let k=0;k<10;k++){const a=r()*6.28,d=R0+18+r()*8;x.beginPath();x.arc(cx+Math.cos(a)*d,cy+Math.sin(a)*d,.6+r()*.8,0,7);x.fillStyle=r()<.5?'#ffb050':'#ffd870';x.fill()}}}
+
 let CLK=null;const MKC={ziz:'#b8c4d0',gamble:'#d0a848',time:'#f4d68a',levi:'#3fc7bc',legion:'#b83044',behemoth:'#c8a878',ifrit:'#e8a050'};
 /* 外枠：二重の細い円環と、そのあいだに刻まれた古い文字 */
 function markFrame(x,col,id){x.strokeStyle=col;x.lineCap='round';x.lineWidth=1.4;x.beginPath();x.arc(50,50,48,0,7);x.stroke();x.lineWidth=.8;x.beginPath();x.arc(50,50,43.5,0,7);x.stroke();
