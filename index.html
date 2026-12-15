@@ -3935,21 +3935,45 @@ function addPact(r,dem){const x=cx(r.ci),z=cz(r.cj)-C*.4;const s=new THREE.Group
 const SHM=(c,o)=>M(c,o),SHE=(c,e,i)=>new THREE.MeshStandardMaterial({color:c,emissive:e,emissiveIntensity:i??1.6,flatShading:true}),
  SHA=(c,op)=>new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:op??.8,blending:THREE.AdditiveBlending,depthWrite:false});
 let SHRUNE_T=null;
+/* 石柱の印の石板：印を明るい色で刻み、少し光らせる */
+const TABM={};function tabletMat(id){if(TABM[id])return TABM[id];const t=cvTex(256,256,(g,w)=>{g.fillStyle='#2a2620';g.fillRect(0,0,w,w);g.save();g.translate(w/2-50*2.2,w/2-50*2.2);g.scale(2.2,2.2);g.shadowColor=hex(DEMONS[id].glow);g.shadowBlur=6;drawMark(g,id);markFrame(g,MKC[id]||'#ccc',id);g.restore();
+  g.strokeStyle='#14110e';g.lineWidth=10;g.strokeRect(0,0,w,w)});return TABM[id]=new THREE.MeshBasicMaterial({map:t,polygonOffset:true,polygonOffsetFactor:-2})}
+/* 床の魔法陣（悪魔ごと）：外側の帯（三重の環・古い文字・目盛り）は回り、中央の大きな印は止まって脈打つ。床に焼き付いた暗い跡も下に敷く */
+const SHC={};function shrineCircle(id){if(SHC[id])return SHC[id];const N=1024,c=N/2,col=hex(DEMONS[id].glow);
+ const ring=cvTex(N,N,(g)=>{g.strokeStyle='#fff';g.fillStyle='#fff';g.lineCap='round';
+  const C=(r,w,dash)=>{g.lineWidth=w;g.setLineDash(dash||[]);g.beginPath();g.arc(c,c,r,0,7);g.stroke();g.setLineDash([])};
+  C(506,7);C(494,2);C(444,4);C(436,1.5);
+  const RU='ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ';let sd=[...id].reduce((a,ch)=>a*31+ch.charCodeAt(0),5)%2147483647||1;const r=()=>{sd=(sd*16807)%2147483647;return sd/2147483647};
+  g.font='bold 34px serif';g.textAlign='center';g.textBaseline='middle';for(let k=0;k<40;k++){const a=k/40*Math.PI*2;g.save();g.translate(c+Math.sin(a)*469,c-Math.cos(a)*469);g.rotate(a);if(k%5===0){g.beginPath();g.arc(0,0,11,0,7);g.lineWidth=2.5;g.stroke();g.beginPath();g.arc(0,0,3.5,0,7);g.fill()}else g.fillText(RU[Math.floor(r()*RU.length)],0,0);g.restore()}
+  for(let k=0;k<120;k++){const a=k/120*Math.PI*2,L=k%10===0?14:k%5===0?9:5;g.lineWidth=k%10===0?3:1.5;g.beginPath();g.moveTo(c+Math.sin(a)*434,c-Math.cos(a)*434);g.lineTo(c+Math.sin(a)*(434-L),c-Math.cos(a)*(434-L));g.stroke()}
+  C(418,2.5,[18,10]);
+  for(let k=0;k<8;k++){const a=k/8*Math.PI*2+Math.PI/8,x=c+Math.sin(a)*506,y=c-Math.cos(a)*506;g.beginPath();g.moveTo(x,y);g.lineTo(c+Math.sin(a+.06)*494,c-Math.cos(a+.06)*494);g.lineTo(c+Math.sin(a-.06)*494,c-Math.cos(a-.06)*494);g.closePath();g.fill()}});
+ const mark=cvTex(N,N,(g)=>{const sc=400/48;g.save();g.translate(c-50*sc,c-50*sc);g.scale(sc,sc);g.shadowColor=col;g.shadowBlur=3;drawMark(g,id);markFrame(g,col,id);g.restore()});
+ const burn=cvTex(256,256,(g)=>{const sc=100/48;g.save();g.translate(128-50*sc,128-50*sc);g.scale(sc,sc);g.filter='blur(2px)';drawMark(g,id);markFrame(g,'#000',id);g.restore();g.globalCompositeOperation='source-in';g.fillStyle='#000';g.fillRect(0,0,256,256)});
+ return SHC[id]={ring,mark,burn}}
+
 /* ---------- 置き物の作り込み：祭壇の台座と石柱と鎖、泉の段と灯明、商人の敷物と荷、砂時計の台座 ---------- */
 const FVM=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.85,flatShading:true});
 function featGeo(){if(featGeo.ok)return;featGeo.ok=1;const B=(w,h,d)=>new THREE.BoxGeometry(w,h,d),Cy=(a,b,h,s=8)=>new THREE.CylinderGeometry(a,b,h,s),Do=r=>new THREE.DodecahedronGeometry(r,0),To=(r,t)=>new THREE.TorusGeometry(r,t,3,6);
  const sr=(s=>()=>(s=(s*16807)%2147483647)/2147483647)(57);
  /* 祭壇：低い八角の敷石、四隅の石柱、柱の間に垂れる鎖、供物 */
  {const L=[[Cy(2.55,2.65,.03,8),Mx(0,0,0,0,Math.PI/8,0),0x34302c],[Cy(2.2,2.25,.035,8),Mx(0,.005,0,0,Math.PI/8,0),0x3e3a34]];
-  const posts=[];for(let k=0;k<4;k++){const a=Math.PI/4+k*Math.PI/2,x=Math.sin(a)*2.75,z=Math.cos(a)*2.75;posts.push([x,z]);
-   L.push([B(.5,.18,.5),Mx(x,.09,z,0,a,0),0x3a3630],[Cy(.13,.2,1.55,4),Mx(x,.95,z,0,a+Math.PI/4,0),0x4a4640],[new THREE.ConeGeometry(.17,.3,4),Mx(x,1.87,z,0,a+Math.PI/4,0),0x5a564e],[To(.07,.02),Mx(x,1.45,z,Math.PI/2,0,0),0x2e2e32]);
-   for(let j=0;j<3;j++)L.push([B(.08,.05,.02),Mx(x+Math.sin(a+Math.PI)*.15,.5+j*.3,z+Math.cos(a+Math.PI)*.15,0,a,0),0x2a2622])}
-  for(let k=0;k<4;k++){const [x0,z0]=posts[k],[x1,z1]=posts[(k+1)%4],n=16;for(let i=1;i<n;i++){const t=i/n,x=x0+(x1-x0)*t,z=z0+(z1-z0)*t,y=1.45-Math.sin(t*Math.PI)*.75;L.push([To(.075,.022),Mx(x,y,z,i%2?Math.PI/2:0,Math.atan2(x1-x0,z1-z0),0),0x4a4a50])}}
+  /* 四隅の石柱：段のある台座、縦溝を刻んだ八角の柱身と帯、柱頭の上に印を刻む石の箱、笠石と尖り。根元に蝋燭2本と小さな髑髏 */
+  const posts=[];for(let k=0;k<4;k++){const a=Math.PI/4+k*Math.PI/2,x=Math.sin(a)*2.75,z=Math.cos(a)*2.75,ia=a+Math.PI;posts.push([x,z]);
+   L.push([B(.62,.14,.62),Mx(x,.07,z,0,a,0),0x3a3630],[B(.5,.12,.5),Mx(x,.2,z,0,a,0),0x46423b],
+    [Cy(.17,.19,.8,8),Mx(x,.66,z,0,Math.PI/8,0),0x5a554c],[Cy(.205,.205,.05,8),Mx(x,.32,z,0,Math.PI/8,0),0x46423b],[Cy(.2,.2,.05,8),Mx(x,1.0,z,0,Math.PI/8,0),0x46423b],
+    [B(.46,.1,.46),Mx(x,1.11,z,0,a,0),0x4e4a43],[B(.36,.3,.36),Mx(x,1.31,z,0,a,0),0x3e3a34],[B(.46,.08,.46),Mx(x,1.5,z,0,a,0),0x4e4a43],[new THREE.ConeGeometry(.13,.22,4),Mx(x,1.65,z,0,a+Math.PI/4,0),0x5a554c]);
+   for(let j=0;j<8;j++){const b=j/8*Math.PI*2;L.push([B(.03,.6,.025),Mx(x+Math.sin(b)*.178,.66,z+Math.cos(b)*.178,0,b,0),0x2e2a25])}
+   for(const sd of [-1,1]){const cx_=x+Math.sin(ia)*.42+Math.sin(ia+Math.PI/2)*sd*.2,cz_=z+Math.cos(ia)*.42+Math.cos(ia+Math.PI/2)*sd*.2,h=sd<0?.2:.14;L.push([Cy(.035,.04,h,7),Mx(cx_,h/2,cz_),0xe0d6bc],[Cy(.05,.06,.02,8),Mx(cx_,.01,cz_),0x8a8478])}
+   {const sx=x+Math.sin(ia)*.4,sz=z+Math.cos(ia)*.4;L.push([new THREE.SphereGeometry(.085,7,5),Mx(sx,.08,sz,0,ia,0,1,.92,1.08),0xc8bea4],[B(.1,.035,.06),Mx(sx+Math.sin(ia)*.05,.02,sz+Math.cos(ia)*.05,0,ia,0),0xb8ae94]);
+    for(const e of [-1,1])L.push([new THREE.SphereGeometry(.022,5,4),Mx(sx+Math.sin(ia)*.07+Math.sin(ia+Math.PI/2)*e*.032,.095,sz+Math.cos(ia)*.07+Math.cos(ia+Math.PI/2)*e*.032),0x1a1612])}}
+  /* 鎖：輪の形が見える太さで、柱の間にたるませる。輪は交互に90度ずつねじる */
+  for(let k=0;k<4;k++){const [x0,z0]=posts[k],[x1,z1]=posts[(k+1)%4],n=22,ya=Math.atan2(x1-x0,z1-z0);for(let i=1;i<n;i++){const t=i/n,x=x0+(x1-x0)*t,z=z0+(z1-z0)*t,y=1.22-Math.sin(t*Math.PI)*.6,sl=Math.cos(t*Math.PI)*.55;L.push([new THREE.TorusGeometry(.085,.026,4,8),Mx(x,y,z,i%2?Math.PI/2:sl,ya,i%2?sl:0,1,1.35,1),i%2?0x4a4a50:0x56565c])}}
   for(let k=0;k<7;k++){const a=sr()*6.28,d=2.25+sr()*.25,x=Math.sin(a)*d,z=Math.cos(a)*d;const q=sr();
    if(q<.35){L.push([new THREE.SphereGeometry(.11,6,5),Mx(x,.1,z,0,sr()*6,0,1,1,1.15),0xb0a68c],[B(.11,.04,.09),Mx(x,.03,z+.04),0xa49a80])}
    else if(q<.6){for(let j=0;j<4;j++)L.push([Cy(.035,.035,.01,8),Mx(x+(sr()-.5)*.15,.01+j*.011,z+(sr()-.5)*.15),0xb08e48])}
    else{L.push([Cy(.012,.012,.25,4),Mx(x,.03,z,Math.PI/2-.2,sr()*6,0),0x3a4a2a],[new THREE.ConeGeometry(.04,.06,5),Mx(x+.1,.04,z,1.2,0,0),0x6a2a3a])}}
-  featGeo.altar=mergeG(L);featGeo.altarRune=mergeG(posts.flatMap(([x,z],k)=>{const a=Math.PI/4+k*Math.PI/2;return [[B(.2,.34,.02),Mx(x+Math.sin(a+Math.PI)*.16,1.1,z+Math.cos(a+Math.PI)*.16,0,a,0),0xffffff],[B(.1,.1,.02),Mx(x+Math.sin(a+Math.PI)*.14,.72,z+Math.cos(a+Math.PI)*.14,0,a+.78,0),0xffffff]]}))}
+  featGeo.altar=mergeG(L);featGeo.posts=posts}
  /* 泉：外側の石の段、水際の水たまり */
  {const L=[[Cy(1.32,1.42,.1,8),Mx(0,.05,0,0,Math.PI/8,0),0x4a4c45],[Cy(1.16,1.2,.06,8),Mx(0,.12,0,0,Math.PI/8,0),0x56584f]];for(let k=0;k<6;k++){const a=sr()*6.28;L.push([Do(.1+sr()*.08),Mx(Math.sin(a)*1.45,.04,Math.cos(a)*1.45,sr(),sr(),sr(),1,.5,1),0x3e403a])}featGeo.well=mergeG(L)}
  /* 商人：色あせた敷物、木箱と樽、看板 */
@@ -3963,7 +3987,10 @@ function featGeo(){if(featGeo.ok)return;featGeo.ok=1;const B=(w,h,d)=>new THREE.
   for(let k=0;k<4;k++){const a=k*1.7+.4;L.push([new THREE.ConeGeometry(.22+k*.04,.12,7),Mx(Math.sin(a)*1.25,.06,Math.cos(a)*1.25),0xd8c08a])}featGeo.recl=mergeG(L)}}
 function featExtras(f){featGeo();const s=f.g;
  if(f.kind==='pact'){mk(featGeo.altar,FVM,0,0,0,s).receiveShadow=true;const used=f.used,col=used?0x222020:DEMONS[f.demon].col;
-  const rm=new THREE.Mesh(featGeo.altarRune,used?gc('altRuneOff',()=>M(0x2a2622)):new THREE.MeshStandardMaterial({color:0x1a1210,emissive:col,emissiveIntensity:1.8,flatShading:true}));s.add(rm);
+  /* 柱頭の石の箱に、宿る悪魔の印を刻む（内側と外側の2面）。根元の蝋燭に火を灯す */
+  {const id=used?null:f.demon,mt=id?tabletMat(id):gc('altTabOff2',()=>M(0x3a3630,{roughness:1}));
+   featGeo.posts.forEach(([x,z],k)=>{const a=Math.PI/4+k*Math.PI/2;for(const fa of [a,a+Math.PI]){const pl=new THREE.Mesh(gc('altTab',()=>new THREE.PlaneGeometry(.32,.27)),mt);pl.position.set(x+Math.sin(fa)*.182,1.31,z+Math.cos(fa)*.182);pl.rotation.y=fa;s.add(pl)}
+    if(!used){const ia=a+Math.PI;for(const sd of [-1,1]){const h=sd<0?.2:.14,fl=makeFlame(0xffb060,.09,false);fl.position.set(x+Math.sin(ia)*.42+Math.sin(ia+Math.PI/2)*sd*.2,h+.005,z+Math.cos(ia)*.42+Math.cos(ia+Math.PI/2)*sd*.2);s.add(fl)}}})}
   if(!f.postC){f.postC=1;for(let k=0;k<4;k++){const a=Math.PI/4+k*Math.PI/2;colliders.push({x:f.x+Math.sin(a)*2.75,z:f.z+Math.cos(a)*2.75,r:.3})}}}
  else if(f.kind==='well'){mk(featGeo.well,FVM,0,0,0,s);for(let k=0;k<3;k++){const a=1+k*1.9,x=Math.sin(a)*.92,z=Math.cos(a)*.92;mk(gc('wlVot',()=>new THREE.CylinderGeometry(.04,.045,.14,6)),gc('wlVotM',()=>M(0xe8e0c8)),x,.79,z,s);const fl=makeFlame(0xffb060,.13,false);fl.position.set(x,.86,z);s.add(fl)}}
  else if(f.kind==='merchant')mk(featGeo.merch,FVM,0,0,0,s);
@@ -3982,9 +4009,12 @@ function buildShrineBase(f){const s=f.g;while(s.children.length)s.remove(s.child
  {const key='shRune';if(!SHRUNE_T){SHRUNE_T=cvTex(512,512,(g,w)=>{const c=w/2;g.strokeStyle='#fff';g.lineWidth=5;g.beginPath();g.arc(c,c,c-12,0,7);g.stroke();g.lineWidth=2;g.beginPath();g.arc(c,c,c-40,0,7);g.stroke();g.beginPath();g.arc(c,c,c*.42,0,7);g.stroke();
    const R='ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ';g.font='bold 26px serif';g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';for(let k=0;k<24;k++){const a=k/24*Math.PI*2;g.save();g.translate(c+Math.sin(a)*(c-26),c-Math.cos(a)*(c-26));g.rotate(a);g.fillText(R[k],0,0);g.restore()}
    g.lineWidth=2;for(let k=0;k<5;k++){const a=k/5*Math.PI*2*2;const b=(k+1)/5*Math.PI*2*2;g.beginPath();g.moveTo(c+Math.sin(a)*(c-42),c-Math.cos(a)*(c-42));g.lineTo(c+Math.sin(b)*(c-42),c-Math.cos(b)*(c-42));g.stroke()}})}
-  const rm=new THREE.Mesh(gc(key,()=>{const g=new THREE.PlaneGeometry(4.2,4.2);g.rotateX(-Math.PI/2);return g}),new THREE.MeshBasicMaterial({map:SHRUNE_T,color:D.col,transparent:true,opacity:.55,blending:THREE.AdditiveBlending,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));rm.position.y=.035;s.add(rm);
+  const SC=shrineCircle(f.demon),pg=gc('shCirc',()=>{const g=new THREE.PlaneGeometry(4.6,4.6);g.rotateX(-Math.PI/2);return g});
+  const bn=new THREE.Mesh(pg,new THREE.MeshBasicMaterial({map:SC.burn,transparent:true,opacity:.55,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1}));bn.position.y=.03;s.add(bn);/* 床に焼き付いた暗い跡 */
+  const rm=new THREE.Mesh(pg,new THREE.MeshBasicMaterial({map:SC.ring,color:D.col,transparent:true,opacity:.6,blending:THREE.AdditiveBlending,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));rm.position.y=.034;s.add(rm);
+  const mm=new THREE.Mesh(pg,new THREE.MeshBasicMaterial({map:SC.mark,transparent:true,opacity:.7,blending:THREE.AdditiveBlending,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3}));mm.position.y=.037;s.add(mm);
   const wax=SHM(0xe8e0c8),fl=SHA(0xffc060,.9),cfl=[];for(let k=0;k<6;k++){const a=k/6*Math.PI*2+.3,d=2.05;const h=.18+(k%3)*.08;add(gc('shCandle'+(k%3),()=>new THREE.CylinderGeometry(.05,.055,h,7)),wax,Math.sin(a)*d,h/2,Math.cos(a)*d);cfl.push(add(gc('shFlame',()=>{const g=new THREE.ConeGeometry(.03,.1,5);g.translate(0,.05,0);return g}),fl,Math.sin(a)*d,h+.01,Math.cos(a)*d))}
-  A.push((t)=>{rm.rotation.y=t*.05;rm.material.opacity=.45+Math.sin(t*1.7)*.12;cfl.forEach((c,i)=>c.scale.set(1,.8+Math.sin(t*13+i*2)*.25,1))})}
+  A.push((t)=>{rm.rotation.y=t*.04;rm.material.opacity=.5+Math.sin(t*1.7)*.1;mm.material.opacity=.55+Math.sin(t*1.1)*.15;cfl.forEach((c,i)=>c.scale.set(1,.8+Math.sin(t*13+i*2)*.25,1))})}
  switch(f.demon){
  case 'shadow':{// 黒曜石の碑と、周りを巡る割れた鏡
   ring(0,1.6,new THREE.MeshBasicMaterial({color:0x05030a,transparent:true,opacity:.85,depthWrite:false}),.02);
