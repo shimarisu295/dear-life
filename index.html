@@ -4110,16 +4110,15 @@ function buildShrineBase(f){const s=f.g;while(s.children.length)s.remove(s.child
   for(let k=0;k<6;k++){const a=k/6*Math.PI*2+.2;const c_=add(gc('S2bhCrk',()=>new THREE.BoxGeometry(.07,.012,1.4)),lava,Math.sin(a)*1.6,.015,Math.cos(a)*1.6);c_.rotation.y=a+(k%2?.3:-.3);add(gc('S2bhCrkE',()=>new THREE.BoxGeometry(.18,.01,1.5)),dark,Math.sin(a)*1.6,.012,Math.cos(a)*1.6).rotation.y=a+(k%2?.3:-.3)}
   const orb=new THREE.Group();s.add(orb);const rk=[];for(let k=0;k<8;k++){const a=k/8*Math.PI*2,d=1.55+(k%3)*.18,r_=add(gc('S2bhFlR'+(k%3),()=>new THREE.DodecahedronGeometry(.12+(k%3)*.07,0)),rock,Math.sin(a)*d,1.1+(k%4)*.25,Math.cos(a)*d,orb);rk.push([r_,k])}
   A.push((t,dt)=>{orb.rotation.y+=dt*.25;rk.forEach(([r_,k])=>{r_.rotation.x+=dt*(.5+k*.1);r_.position.y=1.1+(k%4)*.25+Math.sin(t*1.2+k)*.08});f.sig.material.emissiveIntensity=1.8+Math.sin(t*1.6)*.8});break}
- case 'ifrit':{/* 真鍮の大きな火鉢。中で、印と同じ渦を巻く太陽の炎が燃える：光る核のまわりを、ねじれた炎の舌が渦を巻いて回り、火の粉が立ちのぼる */
+ case 'ifrit':{/* 真鍮の大きな火鉢。中で炎が燃え、火の粉が立ちのぼる */
   const br=SHM(0xb08840,{metalness:.75,roughness:.35}),br2=SHM(0x7a5a28,{metalness:.6,roughness:.5});
   add(gc('S2ifBowl',()=>lathe([[0,0],[.35,.02],[.62,.14],[.78,.34],[.84,.5],[.8,.52],[.7,.36],[.5,.2],[0,.16]],14)),br,0,.72,0);
   add(gc('S2ifRim',()=>new THREE.TorusGeometry(.82,.04,4,20)),br2,0,1.22,0).rotation.x=Math.PI/2;
   for(let k=0;k<12;k++){const a=k/12*Math.PI*2;add(gc('S2ifRivet',()=>new THREE.SphereGeometry(.03,5,4)),br2,Math.sin(a)*.78,1.08,Math.cos(a)*.78)}
   for(let k=0;k<3;k++){const a=k/3*Math.PI*2;add(ttube('S2ifLeg'+k,[[Math.sin(a)*.4,.78,Math.cos(a)*.4],[Math.sin(a)*.65,.45,Math.cos(a)*.65],[Math.sin(a)*.6,.12,Math.cos(a)*.6],[Math.sin(a)*.75,0,Math.cos(a)*.75]],.06,.04,12,6),br2,0,0,0);add(gc('S2ifFoot',()=>new THREE.SphereGeometry(.08,6,5)),br,Math.sin(a)*.75,.04,Math.cos(a)*.75)}
   for(const [x,z,sz] of [[0,0,.9],[.3,.15,.6],[-.28,-.1,.65],[.05,-.32,.55]]){const fm=makeFlame(0xff7a20,sz,false);fm.position.set(x,1.12,z);s.add(fm)}
-  f.sig=add(gc('S2ifSun',()=>new THREE.IcosahedronGeometry(.26,1)),SHE(0x3a1000,0xffa030,3),0,1.75,0);
-  const sw=new THREE.Group();sw.position.y=1.75;s.add(sw);const T_=[];for(let k=0;k<10;k++){const a=k/10*Math.PI*2,fm=add(gc('S2ifSwT',()=>{const g=new THREE.ConeGeometry(.09,.55,5);g.translate(0,.27,0);return g}),SHA(k%2?0xffb040:0xff5a10,.75),Math.cos(a)*.24,0,Math.sin(a)*.24,sw);fm.rotation.set(0,-a,-(1.25+(k%2)*.2));fm.rotation.order='YZX';T_.push(fm)}
-  A.push((t,dt)=>{sw.rotation.y+=dt*1.1;T_.forEach((q,i)=>q.scale.set(1,.8+Math.sin(t*7+i*1.7)*.25,1));f.sig.material.emissiveIntensity=2.6+Math.sin(t*3)*.6;f.sig.rotation.y=t*.8;if(Math.random()<dt*6)burst(new V(f.x+rand(-.3,.3),1.9,f.z+rand(-.3,.3)),Math.random()<.5?0xffb050:0xff6a1a,1,.6,2.5,1.2)});break}
+  f.sig=null;
+  A.push((t,dt)=>{if(Math.random()<dt*6)burst(new V(f.x+rand(-.3,.3),1.7,f.z+rand(-.3,.3)),Math.random()<.5?0xffb050:0xff6a1a,1,.6,2.5,1.2)});break}
  default:{f.sig=add(gc('sigil',()=>new THREE.OctahedronGeometry(.28,0)),SHE(0x111111,D.col,2.2),0,2.8,0)}}
  s.scale.setScalar(1);
  f.anim=(dt,t)=>{for(const a of A)a(t,dt)}}
