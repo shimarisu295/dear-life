@@ -2724,7 +2724,7 @@ function enemyPose(e,dt,speed){
   case 'rec':if(a&&a.sty&&(e.t<.45||(a.sty==='spin'&&e.t<SPIN_T+SPIN_S+.3))){const S=a.sty;
     if(S==='side'||S==='over'||S==='thrust')enemyStance(p,S==='side'?'sweep':S==='over'?'slam':'thrust',1,e.t,t);
     else if(S==='spin'){/* 腰が先に回り、胸・腕・剣が遅れてついてくる。剣は腕を伸ばしきって腰の高さで水平 */const u=G.time-(e.spinT0??G.time),w=spinProf(u)[1],rel=clamp((u-SPIN_T-SPIN_S)/.3,0,1);
-     p.clavR=[0,.1,-.2];p.armR=[-.1,.3*w,-.8];p.foreR=[-.05,0,0];p.handR=[1.5,0,0];p.clavL=[0,.25,0];p.armL=[-1.2,.7,.4];p.foreL=[-1.3,0,0];p.chest=[0,.35*w,0];p.spine=[.15+.1*(1-w),.45*w,0];p.head=[0,-.35*w,0];
+     p.clavR=[0,.1,-.2];p.armR=[-.1,-.3*w,-.8];p.foreR=[-.05,0,0];p.handR=[1.5,0,0];p.clavL=[0,.25,0];p.armL=[-1.2,.7,.4];p.foreL=[-1.3,0,0];p.chest=[0,-.35*w,0];p.spine=[.15+.1*(1-w),-.45*w,0];p.head=[0,.35*w,0];
      p.thighL=[-.55,0,.2];p.shinL=[.75,0,0];p.thighR=[.15,0,-.55];p.shinR=[.25,0,0];e._cr=.3*(e.sc||1)*(1-rel)}
     else if(S==='jump'){p.spine=[.7,0,0];p.head=[-.4,0,0];p.thighL=p.thighR=[-1.1,0,0];p.shinL=p.shinR=[1.5,0,0];p.armR=[-.9,0,-.2];p.armL=[-.9,0,.2];p.foreR=p.foreL=[-.2,0,0]}}
    else if(e.t<.38&&a&&ecat(e,a)&&t!=='ghoul'){enemyStance(p,ecat(e,a),1,e.t,t)}
@@ -6091,7 +6091,7 @@ function endAtk(e,rec){e.st='rec';e.t=0;e.recDur=rec;const d=DEF[e.type];e.cd=d.
 const BS_H=gc('bsH',()=>{const g=new THREE.RingGeometry(.3,1,36,1,-Math.PI/2-1.25,2.5);g.rotateX(-Math.PI/2);return g}),BS_V=gc('bsV',()=>new THREE.RingGeometry(.45,1,36,1,-.7,2.6)),BS_F=gc('bsF2',()=>{const g=new THREE.RingGeometry(.3,1,48);g.rotateX(-Math.PI/2);return g})/* 大回転の範囲：立てずに床へ寝かせる */,BS_T=gc('bsT',()=>{const g=new THREE.ConeGeometry(.35,1,4);g.rotateX(Math.PI/2);g.translate(0,0,.5);return g});
 /* 重い一回転：ゆっくり回り出し、真ん中で最も速く、少し行き過ぎて剣を引きずったまま止まる（w は回る速さ 0〜1） */
 const SPIN_T=.55,SPIN_S=.3,SPIN_O=.06;
-function spinProf(u){if(u<=0)return [0,0];if(u<SPIN_T){const x=u/SPIN_T,f=x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2,df=x<.5?12*x*x:3*Math.pow(-2*x+2,2);return [-Math.PI*2*(1+SPIN_O)*f,df/3]}const x=Math.min(1,(u-SPIN_T)/SPIN_S);return [-Math.PI*2*(1+SPIN_O*(1-eOut3(x))),0]}
+function spinProf(u){if(u<=0)return [0,0];if(u<SPIN_T){const x=u/SPIN_T,f=x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2,df=x<.5?12*x*x:3*Math.pow(-2*x+2,2);return [Math.PI*2*(1+SPIN_O)*f,df/3]}const x=Math.min(1,(u-SPIN_T)/SPIN_S);return [Math.PI*2*(1+SPIN_O*(1-eOut3(x))),0]}/* 右へひねって溜めた体を、左回り（上から見て反時計回り）にほどく */
 function bossSwingFx(e,a,c){const sc=e.sc||1,col=e.type==='boss'?0xfff0c0:(e.zb&&e.zb.col)||0xffc890,S=a.sty;let geo,R=a.r+.6;
  if(S==='side')geo=BS_H;else if(S==='spin')geo=BS_F;else if(S==='over'){geo=BS_V;R=1.7*sc}else if(S==='thrust')geo=BS_T;else geo=null;
  const lv=level;
