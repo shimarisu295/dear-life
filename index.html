@@ -6088,7 +6088,7 @@ function updateTele(e){const a=e.atk,k=clamp(e.t/a.wind,0,1),tm=e.tele.tm;tm.opa
 function endAtk(e,rec){e.st='rec';e.t=0;e.recDur=rec;const d=DEF[e.type];e.cd=d.cd?rand(d.cd[0],d.cd[1]):rand(.3,1.1)*(G.phase2?.6:1)}
 
 // ボス格の近接：型ごとの斬撃の軌跡と体の動き
-const BS_H=gc('bsH',()=>{const g=new THREE.RingGeometry(.3,1,36,1,-Math.PI/2-1.25,2.5);g.rotateX(-Math.PI/2);return g}),BS_V=gc('bsV',()=>new THREE.RingGeometry(.45,1,36,1,-.7,2.6)),BS_F=gc('bsF',()=>new THREE.RingGeometry(.3,1,48)),BS_T=gc('bsT',()=>{const g=new THREE.ConeGeometry(.35,1,4);g.rotateX(Math.PI/2);g.translate(0,0,.5);return g});
+const BS_H=gc('bsH',()=>{const g=new THREE.RingGeometry(.3,1,36,1,-Math.PI/2-1.25,2.5);g.rotateX(-Math.PI/2);return g}),BS_V=gc('bsV',()=>new THREE.RingGeometry(.45,1,36,1,-.7,2.6)),BS_F=gc('bsF2',()=>{const g=new THREE.RingGeometry(.3,1,48);g.rotateX(-Math.PI/2);return g})/* 大回転の範囲：立てずに床へ寝かせる */,BS_T=gc('bsT',()=>{const g=new THREE.ConeGeometry(.35,1,4);g.rotateX(Math.PI/2);g.translate(0,0,.5);return g});
 /* 重い一回転：ゆっくり回り出し、真ん中で最も速く、少し行き過ぎて剣を引きずったまま止まる（w は回る速さ 0〜1） */
 const SPIN_T=.55,SPIN_S=.3,SPIN_O=.06;
 function spinProf(u){if(u<=0)return [0,0];if(u<SPIN_T){const x=u/SPIN_T,f=x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2,df=x<.5?12*x*x:3*Math.pow(-2*x+2,2);return [-Math.PI*2*(1+SPIN_O)*f,df/3]}const x=Math.min(1,(u-SPIN_T)/SPIN_S);return [-Math.PI*2*(1+SPIN_O*(1-eOut3(x))),0]}
@@ -6096,7 +6096,7 @@ function bossSwingFx(e,a,c){const sc=e.sc||1,col=e.type==='boss'?0xfff0c0:(e.zb&
  if(S==='side')geo=BS_H;else if(S==='spin')geo=BS_F;else if(S==='over'){geo=BS_V;R=1.7*sc}else if(S==='thrust')geo=BS_T;else geo=null;
  const lv=level;
  if(geo){const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.42,blending:THREE.AdditiveBlending,depthWrite:false,side:DS}));
-  m.position.set(e.pos.x,(S==='over'?1.3:1)*sc,e.pos.z);
+  m.position.set(e.pos.x,S==='spin'?.06:(S==='over'?1.3:1)*sc,e.pos.z);
   if(S==='over')m.rotation.y=e.face-Math.PI/2;else m.rotation.y=e.face;
   if(S==='thrust')m.scale.set(1.4,1.4,a.off+a.r+.8);else m.scale.setScalar(R);lv.add(m);
   const dir=S==='side'?1:0;cfx.push({t:0,dur:S==='spin'?SPIN_T:.28,up:f=>{const k=f.t/f.dur;m.material.opacity=.42*(S==='spin'?Math.sin(k*Math.PI):1-k);if(dir)m.rotation.y=e.face+(k-.5)*.5;if(S==='spin')m.rotation.y=e.face+(e.spinA||0)+.6;if(S==='thrust')m.scale.x=m.scale.y=1.4*(1-k*.7)},done:()=>{lv.remove(m);m.material.dispose()}})}
