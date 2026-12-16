@@ -4665,7 +4665,7 @@ function updateNewDemons(dt){if(G.state!=='play'||P.st==='dead')return;
  animForms(HERO,G.time)}
 function updateLater(dt){if(!G.lq||!G.lq.length)return;const ts=TSTOP();for(const q of G.lq)q.t-=q.w&&ts?0:dt;const run=G.lq.filter(q=>q.t<=0);G.lq=G.lq.filter(q=>q.t>0);for(const q of run)q.fn()}
 /* 混乱させる：頭の上を回る星の輪 */
-function confuse(e,t){if(!e||e.st==='dead'||e.sub)return;if(e.type==='boss'||e.zb)t*=.4;e.confT=Math.max(e.confT||0,t);hideTele(e);if(e.st==='wind'||e.st==='rec'||e.st==='dash')e.st='chase';
+function confuse(e,t){if(!e||e.st==='dead'||e.sub||(e.st==='sleep'&&bossHome(e)))return;if(e.type==='boss'||e.zb)t*=.4;e.confT=Math.max(e.confT||0,t);hideTele(e);if(e.st==='wind'||e.st==='rec'||e.st==='dash')e.st='chase';
  if(!e.confFx){const g=new THREE.Group(),m=new THREE.MeshBasicMaterial({color:0xc8f070,transparent:true,opacity:.9,depthWrite:false,fog:false});for(let k=0;k<4;k++){const st=new THREE.Mesh(gc('confStar',()=>new THREE.OctahedronGeometry(.11,0)),m);const a=k/4*Math.PI*2;st.position.set(Math.sin(a)*.42,Math.sin(a*2)*.05,Math.cos(a)*.42);g.add(st)}level.add(g);e.confFx=g}
  burst(e.pos.clone().setY(1.6),0x9ae86a,8,2,2,.5)}
 function unconfuse(e){e.confT=0;if(e.confFx){e.confFx.parent&&e.confFx.parent.remove(e.confFx);e.confFx=null}if(e.st!=='dead')e.st='chase'}
@@ -6000,8 +6000,11 @@ function parryOk(src){
 
 /* ---------- 敵 ---------- */
 function hideTele(e){e.tele.circ.visible=false;e.tele.line.visible=false}
-function wake(e){if(e.st!=='sleep')return;e.st='chase';e.t=0;e.cd=rand(.4,1.2);
- for(const o of enemies)if(o.st==='sleep'&&o.type!=='boss'&&o.pos.distanceTo(e.pos)<9&&lineClear(o.pos,e.pos)){o.st='chase';o.t=0;o.cd=rand(.6,1.6)}}
+/* 主は、主人公が主の部屋に入るまで目を覚まさない */
+const inBossRoom=()=>!!bossRoom&&cellRoom[idx(ci(P.pos.x),cj(P.pos.z))]===bossRoom.id;
+/* 主の部屋に置かれた主か（試しに呼び出した主は対象外） */const bossHome=e=>(e.zb||e.type==='boss')&&!!bossRoom&&(e.bHome??(e.bHome=cellRoom[idx(ci(e.pos.x),cj(e.pos.z))]===bossRoom.id));
+function wake(e){if(e.st!=='sleep')return;if(bossHome(e)&&!inBossRoom())return;e.st='chase';e.t=0;e.cd=rand(.4,1.2);
+ for(const o of enemies)if(o.st==='sleep'&&o.type!=='boss'&&!o.zb&&o.pos.distanceTo(e.pos)<9&&lineClear(o.pos,e.pos)){o.st='chase';o.t=0;o.cd=rand(.6,1.6)}}
 const DEMON_DMG=1.35;/* 悪魔の力による傷は一律で強める */
 /* 体勢崩し（主のみ）：攻撃と弾きで体勢が削れ、満ちると膝をつく。その隙に「とどめの一撃」 */
 const POSTBIG=new Set(['knight','shield','exec','guard','bell','treant']);/* 体勢崩しの対象：大型の敵と主 */
@@ -6041,7 +6044,7 @@ function shieldOff(e,toP){const r=e.rig,sh=r.shield||r.handL.children.find(c=>c.
    if(isWall(ci(sh.position.x),cj(sh.position.z))){sh.position.x-=v.x*rd;sh.position.z-=v.z*rd;v.x*=-.4;v.z*=-.4}
    if(sh.position.y<=rest+.1&&v.y<0){if(bounced<2&&v.y<-2.5){bounced++;v.y*=-.32;v.x*=.5;v.z*=.5;spin.multiplyScalar(.4);tone(bounced===1?900:700,.35,'triangle',.06,600);noise(.2,.18,2200,3);burst(sh.position.clone(),0xb8ab90,6,2,1,.3)}
     else{/* 盾の面を下にして床に伏せる */sh.position.y=rest;const yy=sh.rotation.y;sh.rotation.set(Math.PI,yy,0);done=true;tone(420,.4,'triangle',.05,300);noise(.25,.15,900,2)}}}})}
-function hitEnemy(e,dmg,o){if(e.sub)return;if(o&&o.demon&&!o.debtPay)dmg*=DEMON_DMG;if(e.inv>0&&!(o&&o.quiet)){burst(e.pos.clone().setY(1.2),0xd8cfb4,4,2,2,.3);return}
+function hitEnemy(e,dmg,o){if(e.sub)return;if(e.st==='sleep'&&bossHome(e))return;/* 眠っている主には、部屋の外からの攻撃は届かない */if(o&&o.demon&&!o.debtPay)dmg*=DEMON_DMG;if(e.inv>0&&!(o&&o.quiet)){burst(e.pos.clone().setY(1.2),0xd8cfb4,4,2,2,.3);return}
  if(e.st==='dead')return;
  if(e.st==='sleep'){wake(e)}
  const toP=Math.atan2(P.pos.x-e.pos.x,P.pos.z-e.pos.z);
@@ -6227,6 +6230,7 @@ function updateEnemy(e,dt){
    if(e.t>=(da.dur||.55)||blocked){G.shake=.2;endAtk(e,1)}break}
   case 'rec':lean=e.t<.15?.3:0;if(e.t>=e.recDur)e.st='chase';break;
  }
+ if(bossHome(e)&&cellRoom[idx(ci(e.pos.x),cj(e.pos.z))]!==bossRoom.id){e.pos.x=px0;e.pos.z=pz0;e.kb.set(0,0,0)}/* 主は部屋から出ない */
  resolve(e.pos,e.rad);
  for(const o of enemies){if(o===e||o.st==='dead'||o.st==='sleep')continue;const ox=e.pos.x-o.pos.x,oz=e.pos.z-o.pos.z;if(Math.abs(ox)>2.5||Math.abs(oz)>2.5)continue;const od=Math.hypot(ox,oz)||.01,m=e.rad+o.rad;if(od<m){e.pos.x+=ox/od*(m-od)*.5;e.pos.z+=oz/od*(m-od)*.5}}
  e.yOff=(e.yOff||0)+(((e.sub?-1.9:e.type==='choir'?.3:0)+(e.floatY||0))-(e.yOff||0))*Math.min(1,dt*(e.sub?5:9));if(e.st!=='wind'&&e.hop)e.hop=Math.max(0,e.hop-dt*25);e.g.position.set(e.pos.x,e.yOff+(e.hop||0)+(e.emY||0),e.pos.z);e.g.rotation.y=e.face+(e.spinA||0);if(e.g.visible)enemyPose(e,dt,Math.hypot(e.pos.x-px0,e.pos.z-pz0)/Math.max(dt,1e-3));
