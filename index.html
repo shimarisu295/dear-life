@@ -6037,7 +6037,7 @@ function hitEnemy(e,dmg,o){if(e.sub)return;if(o&&o.demon&&!o.debtPay)dmg*=DEMON_
  if(e.st==='stagger'&&e.parried)dmg*=2;
  if(!o.debtPay&&e.cageT>0){e.cageDmg=(e.cageDmg||0)+dmg;dmg=0}else if(!o.debtPay&&G.releaseT>0&&G.demon==='time'&&G.perks&&G.perks.dm_time){e.debt=(e.debt||0)+dmg;dmg=0}
  if(postOK(e)&&!o.quiet&&!o.debtPay&&!o.demon&&o.guardBreak&&P.st==='heavy')addPost(e,1);
- /* 主の体力の区切り：どんな攻撃でも区切りで止まり、余った傷は捨てる。区切りに達すると形態が変わる */let phNext=false;if((e.type==='boss'||e.zb)&&e.gates){if(G.time<(e.phInvT||0))dmg=0;const gi=e.phase||0;if(gi<e.gates.length){const gh=e.maxHp*e.gates[gi];if(e.hp-dmg<=gh){dmg=Math.max(0,e.hp-gh);phNext=true}}}
+ /* 主の体力の区切り：とどめ以外の攻撃は区切りで止まり、余った傷は捨てる。区切りに達すると形態が変わる */let phNext=false;if((e.type==='boss'||e.zb)&&e.gates){if(G.time<(e.phInvT||0))dmg=0;const gi=e.phase||0;if(gi<e.gates.length){const gh=e.maxHp*e.gates[gi];if(e.hp-dmg<=gh){/* とどめは区切りを越えて傷が残る。ただし次の形態を飛ばしはしない */if(o.finK){const nf=gi+1<e.gates.length?e.maxHp*e.gates[gi+1]:1;dmg=Math.max(0,Math.min(dmg,e.hp-nf))}else dmg=Math.max(0,e.hp-gh);phNext=true}}}
  if(G.releaseT>0&&!o.fin&&!o.debtPay)G.relDealt=(G.relDealt||0)+Math.max(0,Math.min(dmg,e.hp));/* 解放中に与えた傷が、締めの大技の力になる */
  e.hp-=dmg;if(phNext)later(.05,()=>bossPhase(e));if(!o.quiet){e.flash=.12;{/* 太刀筋に合わせた反応 */const big_=e.zb||e.type==='boss'||e.type==='treant',st_=P.st,k_=o.demon?'back':st_==='thrust'?'back':(st_==='heavy'||(st_==='attack'&&P.combo===3))?'buckle':'twist';e.hr={t:0,dur:k_==='buckle'?.45:.32,k:k_,s:(st_==='attack'&&P.combo===2)?-1:1,amp:Math.min(1,.45+dmg/40)*(big_?.4:1)}}G.hitstop=Math.max(G.hitstop,o.demon?.04:dmg>=30?.1:.065);
  const kbs=e.type==='boss'||e.zb?1.2:e.type==='knight'?2.5:5;e.kb.set(-Math.sin(toP)*kbs,0,-Math.cos(toP)*kbs)}
