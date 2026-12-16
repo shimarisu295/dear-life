@@ -6027,17 +6027,23 @@ function endPost(e){e.broken=false;e.post=0;e.finLock=false}
 /* とどめ：片膝をついた敵の近くで攻撃ボタンを押すと、踏み込んで剣を突き立てる */
 function finTarget(){if(zzFly())return null;let b=null,bd=2.5;for(const e of enemies){if(!e.broken||e.st!=='stagger'||e.finLock)continue;const d=Math.hypot(e.pos.x-P.pos.x,e.pos.z-P.pos.z)-e.rad;if(d<bd){bd=d;b=e}}return b}
 function startFinish(e){setSt('finish');P.finE=e;P.finOut=false;P.finFlick=false;P.finA=undefined;P.queued=false;P.face=Math.atan2(e.pos.x-P.pos.x,e.pos.z-P.pos.z);P.iframe=Math.max(P.iframe,1.5);e.finLock=true;e.stagDur=Math.max(e.stagDur,e.t+2.4);SFX.swing&&SFX.swing('heavy')}
+/* 端末の振動（対応している端末だけ） */function buzz(ms){try{navigator.vibrate&&navigator.vibrate(ms)}catch(_){}}
 function finStrike(e){if(!e||e.st==='dead')return;const sc=e.sc||1,f=P.finA??P.face,dir=new V(Math.sin(f),0,Math.cos(f)),back=e.pos.clone().addScaledVector(dir,.3*sc).setY(.85*sc);
  G.hitstop=Math.max(G.hitstop,.2);G.shake=Math.max(G.shake||0,.5);cine(e.pos.clone().setY(1.1*sc),4.5,1,.85,.25);
  /* 背中側へ暗い赤の飛沫が円すい状に抜け、床に滴が落ちる */burstDir(back,dir,0x5a0a0a,22,5.5,.35,.8,.55);burstDir(back,dir,0x2a0606,12,3.5,.5,.6,.7);
  for(let k=0;k<3;k++){const dd=rand(.7,1.7)*sc,sd=rand(-.35,.35);later(.15+k*.06,()=>fxDecal(new V(e.pos.x+dir.x*dd-dir.z*sd,0,e.pos.z+dir.z*dd+dir.x*sd),0x3a0606,rand(.16,.3),8))}
- SFX.heavy();tone(90,.6,'sawtooth',.08,45);noise(.35,.3,900,1.5,'lowpass');
+ /* 刺さる音：刃先が入る鋭い音、肉に沈む鈍い音、重い響きを重ねる */SFX.heavy();noise(.07,.22,4200,2,'highpass');tone(90,.6,'sawtooth',.08,45);noise(.35,.3,900,1.5,'lowpass');later(.05,()=>tone(55,.45,'sine',.14,38));buzz(45);
+ /* 根元まで押し込んだところで、もう一度だけ小さく止める */later(.16,()=>{if(P.st!=='finish')return;G.hitstop=Math.max(G.hitstop,.06);G.shake=Math.max(G.shake||0,.22);tone(70,.3,'sine',.1,48);noise(.2,.16,500,1.2,'lowpass');burstDir(back,dir,0x4a0808,8,3,.3,.4,.4)});
  const boss=e.type==='boss'||!!e.zb;
  if(boss)hitEnemy(e,e.maxHp*.15,{stagger:true,debtPay:true,finK:true});
  else{/* 武器を取り落とす（倒れるのは引き抜いたとき） */const r=e.rig;e.wDrop=true;if(r&&r.handR)later(.08,()=>shatter(r.handR,{sp:[.6,1.4],up:[1,2],spin:6,life:2.6,clank:()=>{tone(900,.25,'triangle',.05,600);noise(.15,.1,4000,5)}}));e.flash=.1}
  P.hp=Math.min(P.maxHp,P.hp+P.maxHp*.15);later(.25,()=>{SFX.heal&&SFX.heal();burst(P.pos.clone().setY(1),0xd8f0c8,10,1.5,2.5,.6)})}
-function finPull(e){SFX.swing&&SFX.swing(3);noise(.2,.18,1500,2);if(!e)return;const sc=e.sc||1,f=P.finA??P.face,dir=new V(Math.sin(f),0,Math.cos(f)),q=e.pos.clone().addScaledVector(dir,-.35*sc).setY(.85*sc);
- burstDir(q,dir.clone().negate(),0x4a0808,10,2.5,.4,.8,.5);
+function finPull(e){/* 引き抜く手応え：刃が擦れて抜ける音・蹴りの鈍い音・短い止まり・手前への飛沫 */G.hitstop=Math.max(G.hitstop,.1);G.shake=Math.max(G.shake||0,.35);buzz(30);
+ if(AC){const t=AC.currentTime;nAt(t,.24,.2,2600,3,'bandpass',null,700);tAt(t,640,.2,'triangle',.035,220)}tone(62,.35,'sine',.13,40);noise(.18,.2,700,1.4,'lowpass');SFX.swing&&SFX.swing(3);
+ if(!e)return;const sc=e.sc||1,f=P.finA??P.face,dir=new V(Math.sin(f),0,Math.cos(f)),q=e.pos.clone().addScaledVector(dir,-.35*sc).setY(.85*sc),bk=dir.clone().negate();
+ burstDir(q,bk,0x5a0a0a,18,3.8,.4,.9,.55);burstDir(q,bk,0x2a0606,8,2.4,.5,.6,.6);
+ for(let k=0;k<2;k++){const dd=rand(.4,1)*sc,sd=rand(-.3,.3);later(.12+k*.07,()=>fxDecal(new V(e.pos.x-dir.x*(e.rad+dd)-dir.z*sd,0,e.pos.z-dir.z*(e.rad+dd)+dir.x*sd),0x3a0606,rand(.12,.22),8))}
+ if(e.st!=='dead'){e.flash=.08;e.hr={t:0,dur:.4,k:'buckle',s:1,amp:.9}}
  if(e.st!=='dead'&&!(e.type==='boss'||e.zb))hitEnemy(e,e.hp+999,{stagger:true,debtPay:true,finK:true})}
 function finFlick(){/* 剣を横へ振って血を払う：右側の床に細い筋で滴が散る */const f=P.face,side=new V(Math.cos(f),0,-Math.sin(f)),fw=new V(Math.sin(f),0,Math.cos(f));
  tone(1500,.12,'triangle',.03,1100);noise(.12,.12,3500,3);burstDir(P.pos.clone().addScaledVector(side,.7).addScaledVector(fw,.6).setY(1),side,0x4a0808,8,4,.25,.3,.4);
