@@ -6119,7 +6119,7 @@ function updateTele(e){const a=e.atk,k=clamp(e.t/a.wind,0,1),tm=e.tele.tm;tm.opa
  else{const m=e.tele.line;m.visible=true;m.position.set(e.pos.x,.07,e.pos.z);m.rotation.y=e.face;const L=a.L||(a.kind==='shot'||a.kind==='spears'?14:a.kind==='chain'?11:a.kind==='flask'?12:13),W=a.W||(a.kind==='shot'?.22:a.kind==='spears'?.5:a.kind==='chain'?.3:a.kind==='flask'?.4:2.2);m.scale.set(W,1,L)}}
 function endAtk(e,rec){e.st='rec';e.t=0;e.recDur=rec;const d=DEF[e.type];e.cd=d.cd?rand(d.cd[0],d.cd[1]):rand(.3,1.1)*(G.phase2?.6:1);
  /* 主と仇は攻撃のあと「様子見」に入る：構え直して間合いを測り、横へ回り込むだけで攻撃しない。形態が進むほど短くなる */
- if(e.zb||e.type==='boss'){const ph=Math.max(e.phase||0,G.phase3?2:G.phase2?1:0);e.watch=ph>=2?rand(1.3,1.7):ph>=1?rand(1.8,2.2):rand(2.4,3);e.wR=rand(3,5);e.cd=Math.min(e.cd,.25)}}
+ if(e.zb||e.type==='boss'){const ph=Math.max(e.phase||0,G.phase3?2:G.phase2?1:0);e.watch=ph>=2?rand(.5,.8):ph>=1?rand(.8,1.1):rand(1.1,1.5);e.wR=rand(3,5);e.cd=Math.min(e.cd,.25)}}
 
 // ボス格の近接：型ごとの斬撃の軌跡と体の動き
 const BS_H=gc('bsH',()=>{const g=new THREE.RingGeometry(.3,1,36,1,-Math.PI/2-1.25,2.5);g.rotateX(-Math.PI/2);return g}),BS_V=gc('bsV',()=>new THREE.RingGeometry(.45,1,36,1,-.7,2.6)),BS_F=gc('bsF2',()=>{const g=new THREE.RingGeometry(.3,1,48);g.rotateX(-Math.PI/2);return g})/* 大回転の範囲：立てずに床へ寝かせる */,BS_T=gc('bsT',()=>{const g=new THREE.ConeGeometry(.35,1,4);g.rotateX(Math.PI/2);g.translate(0,0,.5);return g});
