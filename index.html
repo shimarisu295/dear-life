@@ -6117,7 +6117,9 @@ function teleCenter(e,a){if(a.tx!==undefined)return new V(a.tx,0,a.tz);return ne
 function updateTele(e){const a=e.atk,k=clamp(e.t/a.wind,0,1),tm=e.tele.tm;tm.opacity=(.12+.5*k);
  if(a.kind==='circle'){const c=teleCenter(e,a),m=e.tele.circ;m.visible=true;m.position.set(c.x,.07,c.z);m.scale.setScalar(a.r*(.4+.6*k))}
  else{const m=e.tele.line;m.visible=true;m.position.set(e.pos.x,.07,e.pos.z);m.rotation.y=e.face;const L=a.L||(a.kind==='shot'||a.kind==='spears'?14:a.kind==='chain'?11:a.kind==='flask'?12:13),W=a.W||(a.kind==='shot'?.22:a.kind==='spears'?.5:a.kind==='chain'?.3:a.kind==='flask'?.4:2.2);m.scale.set(W,1,L)}}
-function endAtk(e,rec){e.st='rec';e.t=0;e.recDur=rec;const d=DEF[e.type];e.cd=d.cd?rand(d.cd[0],d.cd[1]):rand(.3,1.1)*(G.phase2?.6:1)}
+function endAtk(e,rec){e.st='rec';e.t=0;e.recDur=rec;const d=DEF[e.type];e.cd=d.cd?rand(d.cd[0],d.cd[1]):rand(.3,1.1)*(G.phase2?.6:1);
+ /* 主と仇は攻撃のあと「様子見」に入る：構え直して間合いを測り、横へ回り込むだけで攻撃しない。形態が進むほど短くなる */
+ if(e.zb||e.type==='boss'){const ph=Math.max(e.phase||0,G.phase3?2:G.phase2?1:0);e.watch=ph>=2?rand(1.3,1.7):ph>=1?rand(1.8,2.2):rand(2.4,3);e.wR=rand(3,5);e.cd=Math.min(e.cd,.25)}}
 
 // ボス格の近接：型ごとの斬撃の軌跡と体の動き
 const BS_H=gc('bsH',()=>{const g=new THREE.RingGeometry(.3,1,36,1,-Math.PI/2-1.25,2.5);g.rotateX(-Math.PI/2);return g}),BS_V=gc('bsV',()=>new THREE.RingGeometry(.45,1,36,1,-.7,2.6)),BS_F=gc('bsF2',()=>{const g=new THREE.RingGeometry(.3,1,48);g.rotateX(-Math.PI/2);return g})/* 大回転の範囲：立てずに床へ寝かせる */,BS_T=gc('bsT',()=>{const g=new THREE.ConeGeometry(.35,1,4);g.rotateX(Math.PI/2);g.translate(0,0,.5);return g});
@@ -6221,6 +6223,9 @@ function updateEnemy(e,dt){
   case 'stagger':lean=-.25;if(e.t>=e.stagDur){e.st='chase';e.parried=false;e.cd=Math.max(e.cd,.3);if(e.broken)endPost(e)}break;
   case 'chase':
    if(e.freeze>0){e.freeze-=dt;e.face=turnToward(e.face,toP,2*dt);break}
+   if((e.zb||e.type==='boss')&&e.watch>0){/* 様子見：主人公を見たまま3〜5mの間合いを保ち、ゆっくり横へ回り込む */e.watch-=dt;const want=e.wR||4,tang=toP+Math.PI/2*(e.strafe||1);e.face=turnToward(e.face,toP,3*dt);
+    if(dist>want+.8)moveDir(e,chaseAngle(e,toP,dist),d.speed*.6,dt);else if(dist<want-.8)moveDir(e,toP+Math.PI,d.speed*.5,dt);else moveDir(e,tang,d.speed*.4,dt);
+    if(Math.random()<dt*.25)e.strafe=-(e.strafe||1);break}
    if((e.zb||e.type==='boss')&&e.cd<=0&&e.los&&e.st==='chase'&&G.time-(e.bmT??(G.time-6))>((e.ph2||G.phase2)?7:10)&&Math.random()<.5&&bossBigMove(e))break;
    if(zoneBossSpecial(e,dist,toP))break;
    if(e.type==='archer'){
