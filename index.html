@@ -2518,7 +2518,9 @@ function makeEnemyModel(type){
    part(gc('gdPole',()=>{const g=new THREE.CylinderGeometry(.025,.025,2.3,6);g.translate(0,.45,0);return g}),m.wood,hb);
    part(gc('gdAxe',()=>{const s=new THREE.Shape();s.moveTo(0,0);s.quadraticCurveTo(.32,.1,.3,.42);s.lineTo(0,.3);s.closePath();const g=new THREE.ExtrudeGeometry(s,{depth:.02,bevelEnabled:false});g.translate(0,0,-.01);return g}),m.blade,hb,.02,1.25,0);
    part(gc('gdTip',()=>new THREE.ConeGeometry(.045,.4,4)),m.blade,hb,0,1.78,0);r.grip=grp(hb,0,.15,0);r.gripPull=.8;r.wtip=grp(hb,0,1.8,0);r.wbase=grp(hb,0,1.15,0)}
-  else{const L_=boss?1.45:.9,sw_=makeSword(r.handR,L_,boss?.07:.05,m.blade,m.trim);if(boss)r.grip=grp(sw_,0,.2,0);r.wtip=grp(sw_,0,-.1-L_,0);r.wbase=grp(sw_,0,-.1-L_*.45,0)}
+  else if(boss){/* 仇：門衛の聖騎士の斧槍（穂先・斧刃・鉤爪）。槍のように前へ向けて持つ */const hb=grp(r.handR,0,-.05,0);hb.rotation.x=Math.PI/2;const w=makeBossWeapon('halb'),s=.72;w.scale.setScalar(s);w.position.y=.25*s;hb.add(w);r.halb=w;
+   r.grip=grp(hb,0,.4*s,0);r.gripPull=.8;r.wtip=grp(hb,0,2.31*s,0);r.wbase=grp(hb,0,1.5*s,0)}
+  else{const L_=.9,sw_=makeSword(r.handR,L_,.05,m.blade,m.trim);r.wtip=grp(sw_,0,-.1-L_,0);r.wbase=grp(sw_,0,-.1-L_*.45,0)}
   if(!boss&&!guard){const sh=grp(r.handL,0,-.08,.02);
    part(gc('knShield',()=>{const s=new THREE.Shape();s.moveTo(-.34,.4);s.lineTo(.34,.4);s.lineTo(.34,.02);s.quadraticCurveTo(.3,-.36,0,-.58);s.quadraticCurveTo(-.3,-.36,-.34,.02);s.closePath();
     const g=new THREE.ExtrudeGeometry(s,{depth:.05,bevelEnabled:true,bevelThickness:.015,bevelSize:.02,bevelSegments:1,curveSegments:4});g.rotateX(Math.PI/2);g.translate(0,-.04,0);return g}),m.wood,sh);
@@ -2603,8 +2605,21 @@ function ecat(e,a){if(!a||a.sty)return null;if(a.kind==='lance'||a.kind==='charg
  if(a.kind==='circle'&&a.tx===undefined&&!a.pillar&&!a.leap&&!a.rite)return (a.off||0)<a.r*.45?'sweep':'slam';return null}
 /* 仇の構え：技ごとに形を変え、構えの形で何が来るか・どう避けるかが分かる（crouch は腰を下げる量） */
 const BSTANCE={sweep:{clavR:[0,-.45,-.1],clavL:[0,-.3,0],armR:[-.55,-1.55,-.5],foreR:[-.3,0,0],handR:[.2,0,0],armL:[-1,.5,.7],foreL:[-1,0,0],chest:[.08,-.75,0],spine:[.2,-.6,0],head:[0,1.05,0],thighL:[-.75,0,.15],thighR:[.3,0,-.15],shinL:[.7,0,0],shinR:[.6,0,0],crouch:.22},slam:{clavR:[0,-.2,-.3],clavL:[0,.15,.3],armR:[-2.9,-.3,.1],foreR:[-.4,0,0],handR:[0,0,0],armL:[-2.7,.25,.2],foreL:[-.4,0,0],chest:[-.25,0,0],spine:[-.22,.1,0],head:[.1,0,0],thighL:[-.6,0,0],thighR:[.35,0,0],shinR:[.4,0,0],crouch:.05},thrust:{clavR:[0,-.5,-.05],clavL:[0,-.25,0],armR:[.55,.25,-.1],foreR:[-1.95,0,0],handR:[-.2,0,0],armL:[-1.4,-.4,.3],foreL:[-.3,0,0],chest:[.1,-.5,0],spine:[.45,-.25,0],head:[-.3,.6,0],thighL:[-1.05,0,0],shinL:[.9,0,0],thighR:[.85,0,0],shinR:[.5,0,0],crouch:.35},impact:{clavR:[0,-.2,-.3],clavL:[0,.15,.3],armR:[-2.9,-.3,.1],foreR:[-.35,0,0],handR:[3.1,0,0],armL:[-2.75,.3,.15],foreL:[-.35,0,0],chest:[-.3,0,0],spine:[-.28,0,0],head:[.05,0,0],thighL:[-.35,0,.25],thighR:[-.35,0,-.25],shinL:[.45,0,0],shinR:[.45,0,0],crouch:.1},pounce:{armR:[.9,-.2,-.3],foreR:[-.6,0,0],handR:[-.3,0,0],armL:[.9,.2,.3],foreL:[-.5,0,0],chest:[.3,0,0],spine:[.75,0,0],head:[-.7,0,0],thighL:[-1.5,0,.15],thighR:[-1.5,0,-.15],shinL:[1.9,0,0],shinR:[1.9,0,0],crouch:.75},spin:{clavR:[0,-.4,-.15],clavL:[0,-.3,0],armR:[.6,-.6,-.6],foreR:[-.15,0,0],handR:[1.4,0,0],armL:[-.9,.5,1.1],foreL:[-.5,0,0],chest:[-.4,-.55,0],spine:[-.45,-.45,0],head:[.45,.8,0],thighL:[-1,0,.3],thighR:[.45,0,-.25],shinL:[1.1,0,0],shinR:[.7,0,0],crouch:.38},spears:{clavR:[0,.2,-.35],armR:[-3.05,0,-.1],foreR:[-.1,0,0],handR:[1.3,0,0],armL:[-.4,0,.9],foreL:[-.3,0,0],chest:[-.3,0,0],spine:[-.3,0,0],head:[-.75,0,0],thighL:[-.2,0,0],thighR:[.15,0,0],crouch:0}};
+/* 仇の斧槍の構え：向けた部分で技が分かる（穂先＝突き、斧刃を掲げる＝振り下ろし、斧刃を低く引く＝横薙ぎ、鉤爪を向ける＝引き寄せ） */
+const HSTANCE={sweep:{clavR:[0,-.45,-.1],clavL:[0,-.3,0],armR:[-.3,-1.2,-.5],foreR:[-.4,0,0],chest:[.08,-.6,0],spine:[.2,-.5,0],head:[0,.9,0],thighL:[-.75,0,.15],thighR:[.3,0,-.15],shinL:[.7,0,0],shinR:[.6,0,0],crouch:.22,handR:[.48,1.18,.8]},slam:{clavR:[0,-.2,-.3],clavL:[0,.15,.3],armR:[-2.9,-.3,.1],foreR:[-.5,0,0],chest:[-.25,0,0],spine:[-.22,.1,0],head:[.1,0,0],thighL:[-.6,0,0],thighR:[.35,0,0],shinR:[.4,0,0],crouch:.05,handR:[2.08,1.85,.52]},thrust:{clavR:[0,-.5,-.05],clavL:[0,-.25,0],armR:[.3,.2,-.1],foreR:[-1.6,0,0],chest:[.1,-.4,0],spine:[.45,-.2,0],head:[-.3,.5,0],thighL:[-1.05,0,0],shinL:[.9,0,0],thighR:[.85,0,0],shinR:[.5,0,0],crouch:.35,handR:[2.79,-2.44,-.74]},impact:{clavR:[0,-.2,-.3],clavL:[0,.15,.3],armR:[-2.8,-.2,0],foreR:[-.3,0,0],chest:[-.3,0,0],spine:[-.28,0,0],head:[.05,0,0],thighL:[-.35,0,.25],thighR:[-.35,0,-.25],shinL:[.45,0,0],shinR:[.45,0,0],crouch:.1,handR:[-1.87,-2.42,-2.74]},pounce:{armR:[.5,0,-.3],foreR:[-.8,0,0],chest:[.3,0,0],spine:[.75,0,0],head:[-.7,0,0],thighL:[-1.5,0,.15],thighR:[-1.5,0,-.15],shinL:[1.9,0,0],shinR:[1.9,0,0],crouch:.75,handR:[2.57,-.23,-1.75]},dual:{clavR:[0,-.35,-.06],clavL:[0,.3,0],armR:[-.5,-1.2,-.4],foreR:[-.4,0,0],armL:[-1.55,.15,0],foreL:[-.05,0,0],chest:[.05,-.45,0],spine:[.12,-.35,0],head:[0,.45,0],thighL:[-.6,0,.12],thighR:[.25,0,-.12],shinL:[.55,0,0],shinR:[.5,0,0],crouch:.15,handR:[1.99,3.23,-1]},spin:{clavR:[0,-.4,-.15],clavL:[0,-.3,0],armR:[.4,-.8,-.6],foreR:[-.2,0,0],chest:[-.4,-.55,0],spine:[-.45,-.45,0],head:[.45,.8,0],thighL:[-1,0,.3],thighR:[.45,0,-.25],shinL:[1.1,0,0],shinR:[.7,0,0],crouch:.38,handR:[2.64,-2.91,2.61]},spears:{clavR:[0,.2,-.35],armR:[-3,0,-.15],foreR:[-.1,0,0],armL:[-.4,0,.9],foreL:[-.3,0,0],chest:[-.3,0,0],spine:[-.3,0,0],head:[-.75,0,0],handR:[2.2,.46,-1.22]},hook:{clavR:[0,.25,0],clavL:[0,.2,0],armR:[-1.45,.1,-.1],foreR:[-.2,0,0],chest:[.1,0,0],spine:[.25,0,0],head:[-.2,0,0],thighL:[-.8,0,0],shinL:[.6,0,0],thighR:[.5,0,0],shinR:[.5,0,0],crouch:.2,handR:[2.01,2.57,-2.2]}};
+/* 墓守（右腕の切り口に棺）と審問官（左手に罪状の書）の構え */
+const XSTANCE={slam:BSTANCE.slam,spin:BSTANCE.spin,
+ chainT:{clavL:[0,.45,.1],armL:[-.7,.9,1.1],foreL:[-1.2,0,0],handL:[0,0,0],clavR:[0,-.2,0],armR:[-1.1,.3,-.2],foreR:[-.2,0,0],chest:[.05,.6,0],spine:[.15,.45,0],head:[0,-.8,0],thighL:[.3,0,.15],thighR:[-.7,0,-.12],shinL:[.6,0,0],shinR:[.7,0,0],crouch:.18}};
+const ESTANCE={throwR:{clavR:[0,-.4,-.2],armR:[-2.5,-.5,-.4],foreR:[-1.3,0,0],handR:[.4,0,0],clavL:[0,.2,0],armL:[-1.1,.35,.3],foreL:[-.5,0,0],chest:[-.1,-.55,0],spine:[0,-.45,0],head:[0,.6,0],thighL:[-.6,0,.1],thighR:[.3,0,-.1],shinL:[.5,0,0],shinR:[.4,0,0],crouch:.1},
+ riteB:{clavL:[0,-.2,.35],armL:[-2.95,0,.2],foreL:[-.15,0,0],handL:[.3,0,0],clavR:[0,.2,0],armR:[-1.5,0,-.15],foreR:[-.1,0,0],chest:[-.3,0,0],spine:[-.25,0,0],head:[-.55,0,0],crouch:0}};
+const bstSet=e=>e.type==='boss'?HSTANCE:e.zb?(e.type==='exec'?XSTANCE:e.type==='exorcist'?ESTANCE:BSTANCE):BSTANCE;
+/* どの技にどの構えを使うか */
+function bossStc(e,a){const t=e.type;
+ if(t==='exec')return a.kind==='chain'?'chainT':a.sty==='over'?'slam':a.sty==='spin'?'spin':null;
+ if(t==='exorcist')return a.kind==='flask'?'throwR':(a.rite||a.pillar)?'riteB':null;
+ return a.hook?'hook':a.next?'dual':a.kind==='spears'?'spears':a.kind==='charge'?'thrust':a.pillar?'impact':a.leap?'pounce':a.sty==='spin'?'spin':a.sty==='jump'?'pounce':a.sty==='side'?'sweep':a.sty==='over'?'slam':a.sty==='thrust'?'thrust':null}
 /* 構えに入る長さ（読む時間）と、構えたまま止まる長さ（溜め）。形態が進んでも変えない */
-const BST_RD={sweep:.75,slam:.75,thrust:.75,dual:.8,spears:1,impact:1.1,pounce:1.1,spin:1.2},BST_HD={sweep:.25,slam:.25,thrust:.25,dual:.22,spears:.25,impact:.3,pounce:.3,spin:.3};
+const BST_RD={sweep:.75,slam:.75,thrust:.75,dual:.8,spears:1,impact:1.1,pounce:1.1,spin:1.2,hook:.8,chainT:.6,throwR:.55,riteB:.9},BST_HD={sweep:.25,slam:.25,thrust:.25,dual:.22,spears:.25,impact:.3,pounce:.3,spin:.3,hook:.25,chainT:.2,throwR:.2,riteB:.3};
 function enemyStance(p,c,k,rt,t){/* rt=0：溜め（kで構えに入る）／rt>0：振り抜き後の経過時間 */
  const st=rt>0,u=st?clamp(1-(rt-.12)/.3,0,1):0;
  if(c==='slam'){if(!st){p.clavR=[0,-.2*k,-.28*k];p.clavL=[0,.15*k,.2*k];p.armR=[-2.65*k,-.3*k,.1];p.foreR=[-1.65*k,0,0];p.handR=[.5*k,0,0];p.armL=[-1.9*k,.2,.2];p.foreL=[-1.2*k,0,0];p.chest=[-.18*k,0,0];p.spine=[-.18*k,.12*k,0];p.head=[.2*k,0,0];p.thighL=[-.45*k,0,0];p.thighR=[.25*k,0,0];p.shinR=[.3*k,0,0]}
@@ -2704,7 +2719,7 @@ function enemyPose(e,dt,speed){
  switch(e.st){
   case 'sleep':if(t==='mimic'&&r.lid)r.lid.rotation.x=0;if(t==='ghoul'){p.spine=[.85,0,0];p.head=[-.7,0,0];p.thighL=p.thighR=[-.6,0,0];p.shinL=p.shinR=[1,0,0]}break;
   case 'wind':
-   if(t==='boss'&&a&&a.stc&&!(a.sty==='jump'&&e.t/a.wind>=(a.hopAt||.55))){/* 構えに入り（読む時間）、構えたまま止まる（溜め） */const id=a.stc==='dual'?(a.sty==='side'?'sweep':a.sty==='over'?'slam':'thrust'):a.stc,S=BSTANCE[id],q=clamp(e.t/Math.max(.05,a.wind-(a.hold||0)),0,1),w=q*q*(3-2*q);
+   if((t==='boss'||e.zb)&&a&&a.stc&&!(a.sty==='jump'&&e.t/a.wind>=(a.hopAt||.55))){/* 構えに入り（読む時間）、構えたまま止まる（溜め） */const id=a.stc==='dual'&&e.type!=='boss'?(a.sty==='side'?'sweep':a.sty==='over'?'slam':'thrust'):a.stc,S=bstSet(e)[id]||BSTANCE[id]||BSTANCE.slam,q=clamp(e.t/Math.max(.05,a.wind-(a.hold||0)),0,1),w=q*q*(3-2*q);
     for(const n in S){if(n==='crouch')continue;const b=p[n]||[0,0,0],v=S[n];p[n]=[b[0]+(v[0]-b[0])*w,b[1]+(v[1]-b[1])*w,b[2]+(v[2]-b[2])*w]}
     if(a.stc==='dual'){/* 2連撃：左手を前へ突き出す */p.clavL=[0,.3*w,0];p.armL=[-1.55*w,.15*w,0];p.foreL=[-.05,0,0];p.handL=[0,0,0]}e._cr=(S.crouch||0)*w*(e.sc||1)}
    else if(a&&a.sty){const S=a.sty;
@@ -2726,7 +2741,8 @@ function enemyPose(e,dt,speed){
    else if(a.r>3){p.armR=[-3*k,0,-.2];p.armL=[-3*k,0,.2];p.foreR=p.foreL=[-.3,0,0];p.spine=[-.3*k,0,0]}
    else{p.armR=[-2.8*k,-.2,0];p.foreR=[-.3,0,0];p.spine=[-.15*k,.3*k,0]}
    break;
-  case 'rec':if(a&&a.sty&&(e.t<.45||(a.sty==='spin'&&e.t<SPIN_T+SPIN_S+.3))){const S=a.sty;
+  case 'rec':if(t==='exec'&&e.zb&&e.stuckT&&G.time-e.stuckT<1.5){const u=G.time-e.stuckT,tr=Math.sin(u*40)*.03*Math.min(1,u*3);p.armR=[-.75,0,-.1];p.foreR=[-.05,0,0];p.clavR=[0,.3,0];p.armL=[-.9,-.4,.2];p.foreL=[-.9,0,0];p.spine=[-.3+tr,0,0];p.chest=[-.15,0,0];p.head=[.25,0,0];p.thighL=[-.75,0,0];p.shinL=[.5,0,0];p.thighR=[.45,0,0];p.shinR=[.7,0,0];e._cr=.22*(e.sc||1);if(r.coffin)r.coffin.position.y=r.coffinY0-.28}
+  else if(a&&a.sty&&(e.t<.45||(a.sty==='spin'&&e.t<SPIN_T+SPIN_S+.3))){const S=a.sty;
     if(S==='side'||S==='over'||S==='thrust')enemyStance(p,S==='side'?'sweep':S==='over'?'slam':'thrust',1,e.t,t);
     else if(S==='spin'){/* 腰が先に回り、胸・腕・剣が遅れてついてくる。剣は腕を伸ばしきって腰の高さで水平 */const u=G.time-(e.spinT0??G.time),w=spinProf(u)[1],rel=clamp((u-SPIN_T-SPIN_S)/.3,0,1);
      p.clavR=[0,.1,-.2];p.armR=[-.1,-.3*w,-.8];p.foreR=[-.05,0,0];p.handR=[1.5,0,0];p.clavL=[0,.25,0];p.armL=[-1.2,.7,.4];p.foreL=[-1.3,0,0];p.chest=[0,-.35*w,0];p.spine=[.15+.1*(1-w),-.45*w,0];p.head=[0,.35*w,0];
@@ -2742,8 +2758,8 @@ function enemyPose(e,dt,speed){
  if(e.roarS!==undefined&&G.time-e.roarS<2.3&&e.st!=='dead'){const q=G.time-e.roarS;if(q<.85){p.spine=[.6,0,0];p.head=[.35,0,0];p.armL=[-.6,0,.25];p.armR=[-.6,0,-.25];p.foreL=p.foreR=[-1.3,0,0];p.thighL=p.thighR=[-.8,0,0];p.shinL=p.shinR=[1.2,0,0]}else{p.spine=[-.45,0,0];p.head=[-.55,0,0];p.armL=[-1.1,0,1.4];p.armR=[-1.1,0,-1.4];p.foreL=p.foreR=[-.3,0,0];p.thighL=[-.4,0,0];p.shinL=[.4,0,0];p.thighR=[.3,0,0]}speed=0}
  const wa=clamp(speed/3,0,1.1);r.phase+=dt*speed*2.6;
  if(wa>.05&&e.st!=='dead')walkP(p,r.phase,wa,t==='ghoul'?0:(e.st==='chase'?(t==='archer'?3:2):0));
- r.hips.position.y=r.baseY-(e.st==='sleep'&&t==='ghoul'?.25:0)+Math.abs(Math.sin(r.phase))*.035*wa;if(e._cr){if(e.st==='wind'||e.st==='rec')r.hips.position.y-=e._cr;e._cr=0}
- let two=false;if(r.grip){const A=e.atk;two=A&&A.stc&&e.st==='wind'&&!(A.sty==='jump'&&e.t/A.wind>=(A.hopAt||.55))?(A.stc==='slam'||A.stc==='impact'):!!(A&&((e.st==='wind'&&(A.r>3||A.leap||A.sty==='over'||ecat(e,A)==='slam'||(A.sty==='jump'&&e.t/A.wind>.55)))||(e.st==='rec'&&e.t<.45&&(A.r>3||A.leap||A.sty==='over'||ecat(e,A)==='slam'||A.sty==='jump'))));
+ r.hips.position.y=r.baseY-(e.st==='sleep'&&t==='ghoul'?.25:0)+Math.abs(Math.sin(r.phase))*.035*wa;if(e._cr){if(e.st==='wind'||e.st==='rec')r.hips.position.y-=e._cr;e._cr=0}if(r.coffin&&!(e.st==='rec'&&e.stuckT&&G.time-e.stuckT<1.5))r.coffin.position.y=r.coffinY0;
+ let two=false;if(r.grip){const A=e.atk;two=A&&A.stc&&e.st==='wind'&&!(A.sty==='jump'&&e.t/A.wind>=(A.hopAt||.55))?((e.type==='boss'||(e.zb&&e.type==='knight'))?!(A.stc==='dual'||A.stc==='spears'):(A.stc==='slam'||A.stc==='impact')):!!(A&&((e.st==='wind'&&(A.r>3||A.leap||A.sty==='over'||ecat(e,A)==='slam'||(A.sty==='jump'&&e.t/A.wind>.55)))||(e.st==='rec'&&e.t<.45&&(A.r>3||A.leap||A.sty==='over'||ecat(e,A)==='slam'||A.sty==='jump'))));
   /* 両手で握るときは、右腕を体の中心へ寄せて柄を胸の前・頭上に持ってくる */
   if(two&&p.armR)p.armR=[p.armR[0],p.armR[1],p.armR[2]+(r.gripPull||.38)]}
  /* 盾持ちは大技でも盾を前に構えたまま、片手で振りかぶる */
@@ -4218,7 +4234,174 @@ function emerge(e){const Z=Z_(),st=Z.cata?'crawl':Z.cath?'seep':Z.cstl?'drop':'e
 function spawnZoneBoss(Z,x,z,rid){const B=Z.boss;if(B.type==='boss')return spawnEnemy('boss',x,z,rid??'boss');
  const e=spawnEnemy(B.type,x,z,rid??bossRoom.id);e.zb=B;e.sc=B.sc;e.g.scale.setScalar(B.sc);e.rad*=B.sc;e.hp=e.maxHp=B.hp;e.dmgMul=B.dmg;
  const ring=new THREE.Mesh(gc('zbRing',()=>new THREE.TorusGeometry(1,.04,4,24)),new THREE.MeshBasicMaterial({color:B.col,transparent:true,opacity:.7,blending:THREE.AdditiveBlending,depthWrite:false}));ring.rotation.x=Math.PI/2;ring.position.y=.08;ring.scale.setScalar(1.2/B.sc);e.g.add(ring);e.zbRing=ring;
- lightSpots.push({x,z,y:2.5,c:B.col,i:20});decorZoneBoss(e,B);return e}
+ lightSpots.push({x,z,y:2.5,c:B.col,i:20});decorZoneBoss(e,B);bossWeaponSwap(e,B);return e}
+/* 主と仇の武器（見本モデルをそのまま移植）。種類ごとに一度だけ組み立てて返す */
+function makeBossWeapon(kind){
+const M=(c,o={})=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.75,metalness:0,flatShading:true},o));
+const wood=M(0x4a3020),dwood=M(0x2a1c12),iron=M(0x3a3a40,{metalness:.65,roughness:.4}),steel=M(0xa8a8b0,{metalness:.8,roughness:.25}),edge=M(0xe0e0e8,{metalness:.85,roughness:.15}),bone=M(0xc8bea4),lth=M(0x3a2418),gold=M(0xc9a54a,{metalness:.7,roughness:.3}),paper=M(0xd8ccb0,{side:THREE.DoubleSide}),soot=M(0x2c2a2a,{metalness:.6,roughness:.45}),ember=new THREE.MeshBasicMaterial({color:0xff6a20}),cloth=M(0x5a1a14,{side:THREE.DoubleSide});
+const add=(g,m,p,x=0,y=0,z=0,rx=0,ry=0,rz=0)=>{const o=new THREE.Mesh(g,m);o.position.set(x,y,z);o.rotation.set(rx,ry,rz);p.add(o);return o};
+
+
+const rivet=(p,x,y,z,r=.012)=>add(new THREE.SphereGeometry(r,5,3),iron,p,x,y,z);
+const chain=(p,n,x0,y0,dy,r=.06,t=.02,dx=0)=>{for(let k=0;k<n;k++){const l=add(new THREE.TorusGeometry(r,t,5,10),iron,p,x0+dx*k,y0+k*dy,0,0,k%2?Math.PI/2:0,0);l.scale.set(.7,1,1)}};
+const rust=M(0x4a3428,{metalness:.4,roughness:.7}),brass=M(0x9a7a3a,{metalness:.7,roughness:.35}),red=M(0x6a1010,{side:THREE.DoubleSide}),dark=M(0x161412);
+
+const B={
+'coffin':()=>// 1 棺：板目・鉄帯と鋲・角金具・錠前・巻きつけた鎖・真鍮の名札・腕に留める枷
+{const g=new THREE.Group();const s=new THREE.Shape();s.moveTo(-.22,-.6);s.lineTo(.22,-.6);s.lineTo(.33,.28);s.lineTo(.2,.6);s.lineTo(-.2,.6);s.lineTo(-.33,.28);s.closePath();
+ const cg=new THREE.ExtrudeGeometry(s,{depth:.26,bevelEnabled:true,bevelThickness:.025,bevelSize:.02,bevelSegments:1});cg.translate(0,0,-.13);add(cg,dwood,g);
+ const lid=new THREE.ExtrudeGeometry(s,{depth:.045,bevelEnabled:true,bevelThickness:.01,bevelSize:.012,bevelSegments:1});lid.scale(.94,.95,1);add(lid,wood,g,0,0,.145);
+ for(let k=-3;k<=3;k++)add(new THREE.BoxGeometry(.006,1.08,.004),dark,g,k*.075,0,.2);// 板の継ぎ目
+ for(const y of [-.42,.02,.42]){const w=y>.3?.56:.66;add(new THREE.BoxGeometry(w,.065,.36),iron,g,0,y,0);for(let k=0;k<5;k++)rivet(g,-w/2+.06+k*(w-.12)/4,y,.183)}
+ for(const [x,y] of [[-.21,-.58],[.21,-.58],[-.19,.58],[.19,.58]]){add(new THREE.BoxGeometry(.09,.09,.3),iron,g,x,y,0);rivet(g,x,y,.155,.016)}
+ add(new THREE.BoxGeometry(.05,.44,.025),bone,g,0,.14,.205);add(new THREE.BoxGeometry(.26,.05,.025),bone,g,0,.22,.205);for(const y of [-.06,.34])rivet(g,0,y,.22,.01);
+ add(new THREE.BoxGeometry(.2,.06,.008),brass,g,0,-.25,.2);for(let k=0;k<3;k++)add(new THREE.BoxGeometry(.03,.012,.003),dark,g,-.05+k*.05,-.25,.205);
+ // 錠前
+ add(new THREE.BoxGeometry(.1,.11,.05),iron,g,.31,.02,.05);add(new THREE.TorusGeometry(.04,.012,4,10,Math.PI),iron,g,.31,.075,.05);add(new THREE.BoxGeometry(.015,.03,.01),dark,g,.31,.01,.078);
+ // 棺に巻きつけた鎖（斜めに二重）
+ for(let k=0;k<12;k++){const t=k/11,y=-.35+t*.7,x=-.33+t*.66;const l=add(new THREE.TorusGeometry(.035,.012,4,8),iron,g,x,y,.2,0,k%2?Math.PI/2:0,-.8);l.scale.set(.7,1,1)}
+ for(let k=0;k<12;k++){const t=k/11,y=-.3+t*.62,x=.32-t*.64;const l=add(new THREE.TorusGeometry(.035,.012,4,8),iron,g,x,y,.205,0,k%2?Math.PI/2:0,.8);l.scale.set(.7,1,1)}
+ // 吊り金具と太い鎖
+ add(new THREE.BoxGeometry(.12,.08,.12),iron,g,0,.63,0);add(new THREE.TorusGeometry(.075,.024,6,12),iron,g,0,.72,0,0,Math.PI/2,0);
+ chain(g,4,0,.8,.1,.06,.022);
+ // 腕に留める枷（鋲と蝶番、ちぎれた革紐）
+ add(new THREE.CylinderGeometry(.12,.12,.2,12,1,true),M(0x3a3a40,{metalness:.65,roughness:.4,side:THREE.DoubleSide}),g,0,1.28,0);
+ for(const y of [1.19,1.37])add(new THREE.TorusGeometry(.12,.02,5,14),iron,g,0,y,0,Math.PI/2,0,0);
+ for(let k=0;k<6;k++){const a=k/6*Math.PI*2;rivet(g,Math.sin(a)*.125,1.28,Math.cos(a)*.125,.014)}
+ add(new THREE.BoxGeometry(.05,.12,.04),iron,g,.13,1.28,0);
+ const st=add(new THREE.BoxGeometry(.05,.22,.01),lth,g,-.08,1.45,.1,.3,0,.4);
+ return g},
+'book':()=>// 2 罪状の書（手に持てる大きさ：縦42cm）
+{const g=new THREE.Group();const b=new THREE.Group();g.add(b);const bk=M(0x2a1a14),pg=M(0xd8ccb0);
+ add(new THREE.BoxGeometry(.31,.42,.02),bk,b,.005,0,.062);add(new THREE.BoxGeometry(.31,.42,.02),bk,b,.005,0,-.062);
+ add(new THREE.CylinderGeometry(.068,.068,.42,10,1,false,Math.PI,Math.PI),bk,b,-.15,0,0);
+ for(const y of [-.14,-.05,.05,.14])add(new THREE.TorusGeometry(.068,.008,4,10,Math.PI),bk,b,-.15,y,0,Math.PI/2,Math.PI/2,0);
+ add(new THREE.BoxGeometry(.29,.4,.104),pg,b,.012,0,0);for(let k=0;k<9;k++)add(new THREE.BoxGeometry(.002,.39,.1),M(0xb8ac90),b,.157,0,-.045+k*.011);
+ for(const sx of [-1,1])for(const sy of [-1,1]){const c=add(new THREE.BoxGeometry(.06,.06,.024),iron,b,.13*sx+.01,.18*sy,.066);rivet(b,.13*sx+.01,.18*sy,.08,.007);const c2=add(new THREE.BoxGeometry(.06,.06,.024),iron,b,.13*sx+.01,.18*sy,-.066)}
+ // 表紙の紋章：鉄の目と輪
+ add(new THREE.TorusGeometry(.07,.01,5,16),iron,b,.01,.02,.075);add(new THREE.SphereGeometry(.035,8,5),bone,b,.01,.02,.072).scale.set(1.4,.8,.5);add(new THREE.SphereGeometry(.014,6,4),dark,b,.01,.02,.085);
+ for(let k=0;k<8;k++){const a=k/8*Math.PI*2;add(new THREE.BoxGeometry(.008,.03,.006),iron,b,.01+Math.sin(a)*.09,.02+Math.cos(a)*.09,.074,0,0,-a)}
+ // 留め具（革帯と真鍮の金具）
+ for(const y of [-.11,.11]){add(new THREE.BoxGeometry(.06,.028,.14),bk,b,.17,y,0);add(new THREE.BoxGeometry(.025,.04,.02),brass,b,.2,y,.07)}
+ // 栞紐
+ for(const [x,c] of [[-.02,red],[.03,M(0x2a2a50,{side:THREE.DoubleSide})]])add(new THREE.BoxGeometry(.012,.16,.002),c,b,x,-.28,0,0,0,.1);
+ // 鎖と手枷
+ chain(g,6,-.2,.15,.0,.03,.01,-.055);for(let k=0;k<6;k++);
+ add(new THREE.TorusGeometry(.05,.016,6,12),iron,g,-.55,.15,0,0,Math.PI/2,0);add(new THREE.CylinderGeometry(.06,.06,.08,10,1,true),M(0x3a3a40,{metalness:.65,roughness:.4,side:THREE.DoubleSide}),g,-.66,.15,0,0,0,Math.PI/2);
+ // 宙を舞う破れたページ（文字の行つき）
+ for(let k=0;k<6;k++){const p=new THREE.Group();g.add(p);const sh=new THREE.Shape();sh.moveTo(0,0);sh.lineTo(.16,.01);sh.lineTo(.2,.07);sh.lineTo(.17,.09);sh.lineTo(.19,.13);sh.lineTo(.02,.16);sh.lineTo(.04,.08);sh.closePath();add(new THREE.ShapeGeometry(sh),paper,p);
+  for(let j=0;j<4;j++)add(new THREE.BoxGeometry(.1-j*.012,.005,.001),M(0x3a2a20),p,.09,.03+j*.03,.002);add(new THREE.BoxGeometry(.004,.16,.001),M(0x8a1a10),p,.02,.08,.002);
+  p.position.set(.28+k*.12,.12+Math.sin(k*1.9)*.22,.05-k*.04);p.rotation.set(.35*k,.5,-.6+k*.3)}
+ return g},
+'zwei':()=>// 3 ツヴァイヘンダー
+{const g=new THREE.Group();const T=THREE;
+ const sootV=M(0x262424,{metalness:.6,roughness:.5}),bev=M(0x5a5858,{metalness:.75,roughness:.3}),cha=M(0x141212,{metalness:.3,roughness:.8});
+ // 刃：先へ向かって細くなり、刃こぼれの欠けを形に刻む
+ const P=[[-.05,0],[-.049,.25],[-.05,.42],[-.044,.44],[-.049,.47],[-.047,.7],[-.046,.9],[-.04,.92],[-.045,.95],[-.041,1.12],[-.036,1.2],[0,1.36],[.036,1.2],[.04,1.08],[.035,1.06],[.041,1.03],[.044,.8],[.045,.62],[.039,.6],[.046,.57],[.049,.3],[.05,0]];
+ const bl=new T.Shape();bl.moveTo(P[0][0],P[0][1]);for(const p of P.slice(1))bl.lineTo(p[0],p[1]);bl.closePath();
+ // 刃の表面：煤けた地肌・樋の陰影（色）と、熾火のひび（発光）をキャンバスに描く
+ const tw=128,th=1024,cv=document.createElement('canvas');cv.width=tw;cv.height=th;const x=cv.getContext('2d');
+ let sd=7;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647};
+ x.fillStyle='#2a2828';x.fillRect(0,0,tw,th);
+ for(let i=0;i<2600;i++){const v=20+rnd()*40|0;x.fillStyle=`rgba(${v},${v-2},${v-3},${.25+rnd()*.35})`;x.fillRect(rnd()*tw,rnd()*th,1+rnd()*3,1+rnd()*6)}
+ for(let i=0;i<40;i++){const g2=x.createRadialGradient(0,0,0,0,0,1);x.save();x.translate(rnd()*tw,rnd()*th);x.scale(8+rnd()*20,20+rnd()*60);g2.addColorStop(0,'rgba(10,8,8,.35)');g2.addColorStop(1,'rgba(10,8,8,0)');x.fillStyle=g2;x.beginPath();x.arc(0,0,1,0,7);x.fill();x.restore()}
+ // 樋：中央の溝（暗い帯と、片側に光の筋）
+ const fy0=th*(1-1.08/1.36),fy1=th*(1-.38/1.36);const fg=x.createLinearGradient(tw*.42,0,tw*.58,0);fg.addColorStop(0,'#3e3c3c');fg.addColorStop(.25,'#121010');fg.addColorStop(.75,'#1a1818');fg.addColorStop(1,'#4a4848');x.fillStyle=fg;x.fillRect(tw*.42,fy0,tw*.16,fy1-fy0);
+ for(const cx of [.28,.72]){const sg=x.createLinearGradient(tw*(cx-.04),0,tw*(cx+.04),0);sg.addColorStop(0,'#3a3838');sg.addColorStop(.5,'#141212');sg.addColorStop(1,'#3a3838');x.fillStyle=sg;x.fillRect(tw*(cx-.04),th*(1-.3/1.36),tw*.08,th*(.16/1.36))}
+ /* 根元の銘：くすんだ金で小さな文字を縦に刻む */x.strokeStyle='rgba(176,140,70,.75)';x.lineWidth=1.4;for(let k=0;k<7;k++){const cy=th*(1-(.14+k*.022)/1.36),cx=tw*.5;x.beginPath();const t=k*3+1;x.moveTo(cx-4,cy-3);if(t%3==0){x.lineTo(cx+4,cy-3);x.moveTo(cx,cy-3);x.lineTo(cx,cy+4)}else if(t%3==1){x.lineTo(cx,cy+4);x.lineTo(cx+4,cy-3)}else{x.arc(cx,cy,3.5,0,5);x.moveTo(cx-4,cy+4);x.lineTo(cx+4,cy+4)}x.stroke()}
+ const tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;
+ // ひび：枝分かれする折れ線。外側の赤い滲み→橙→黄白の芯の順に重ねる
+ const ce=document.createElement('canvas');ce.width=tw;ce.height=th;const e=ce.getContext('2d');e.fillStyle='#000';e.fillRect(0,0,tw,th);
+ const cracks=[];const grow=(x0,y0,ang,len,w,depth)=>{const pts=[[x0,y0]];let px=x0,py=y0,a=ang;const n=Math.max(3,len/7|0);for(let i=0;i<n;i++){a+=(rnd()-.5)*.9;px+=Math.sin(a)*len/n;py-=Math.cos(a)*len/n;pts.push([px,py]);if(depth<2&&rnd()<.22)grow(px,py,a+(rnd()<.5?-1:1)*(.6+rnd()*.6),len*(.3+rnd()*.25),w*.55,depth+1)}cracks.push({pts,w})};
+ for(const [cx,cy,a,l] of [[.62,.42,.15,150],[.35,.34,-.25,120],[.55,.2,.1,90],[.4,.6,-.05,70],[.6,.7,.3,60]])grow(tw*cx,th*cy,a,l,3.2,0);
+ const strokes=(w,col,blur)=>{e.save();e.strokeStyle=col;e.lineCap='round';e.lineJoin='round';e.shadowColor=col;e.shadowBlur=blur;for(const c of cracks){e.lineWidth=w*c.w;e.beginPath();c.pts.forEach((p,i)=>i?e.lineTo(p[0],p[1]):e.moveTo(p[0],p[1]));e.stroke()}e.restore()};
+ strokes(4,'rgba(120,20,0,.35)',14);strokes(2.2,'rgba(220,70,10,.85)',6);strokes(1,'rgba(255,170,60,1)',3);strokes(.35,'rgba(255,240,200,1)',0);
+ // ひびの周りの熱で、地肌もわずかに赤らむ
+ x.globalCompositeOperation='lighter';x.globalAlpha=.18;x.drawImage(ce,0,0);x.globalAlpha=1;x.globalCompositeOperation='source-over';
+ const etex=new T.CanvasTexture(ce);etex.colorSpace=T.SRGBColorSpace;
+ for(const t of [tex,etex]){t.repeat.set(10,1/1.36);t.offset.set(.5,0);t.anisotropy=8}
+ const bladeM=new T.MeshStandardMaterial({map:tex,emissiveMap:etex,emissive:0xffffff,emissiveIntensity:1.3,metalness:.55,roughness:.55,flatShading:true});
+ const bg=new T.ExtrudeGeometry(bl,{depth:.008,bevelEnabled:true,bevelThickness:.01,bevelSize:.008,bevelSegments:1});bg.translate(0,.34,-.004);
+ const m0=new T.Mesh(bg,[bladeM,M(0x3a3838,{metalness:.7,roughness:.35})]);g.add(m0);
+ // 研ぎ面（明るい鋼の帯）
+ for(const sx of [-1,1])for(const z of [.0145,-.0145]){const e2=new T.Shape();e2.moveTo(sx*.05,0);e2.lineTo(sx*.041,1.12);e2.lineTo(0,1.34);e2.lineTo(sx*.03,1.12);e2.lineTo(sx*.038,0);e2.closePath();add(new T.ShapeGeometry(e2),bev,g,0,.34,z)}
+ // 根元の銘はキャンバスに刻む
+ 
+ // リカッソ：革を斜め十字に巻き、鋲で留める
+ add(new T.BoxGeometry(.078,.36,.03),sootV,g,0,.17,0);add(new T.CylinderGeometry(.044,.044,.26,8),lth,g,0,.19,0);
+ for(let k=0;k<6;k++){add(new T.TorusGeometry(.045,.005,3,8),M(0x2a1a10),g,0,.08+k*.045,0,Math.PI/2+.35,0,0);add(new T.TorusGeometry(.045,.005,3,8),M(0x2a1a10),g,0,.08+k*.045,0,Math.PI/2-.35,0,0)}
+ for(const y of [.07,.31])rivet(g,0,y,.045,.008);
+ // 受けの突起：反った角
+ for(const sx of [-1,1]){const c=new T.QuadraticBezierCurve3(new T.Vector3(sx*.04,.37,0),new T.Vector3(sx*.12,.37,0),new T.Vector3(sx*.13,.45,0));add(new T.TubeGeometry(c,6,.012,5),iron,g);add(new T.SphereGeometry(.016,5,4),iron,g,sx*.13,.455,0)}
+ // 鍔：中央の座、段のある腕、S字に反った先端、玉、左右の輪
+ add(new T.BoxGeometry(.12,.09,.08),iron,g,0,0,0);add(new T.BoxGeometry(.08,.03,.09),bev,g,0,.05,0);
+ for(const sx of [-1,1]){for(let k=0;k<3;k++){add(new T.CylinderGeometry(.022-k*.003,.022-k*.003,.08,6),iron,g,sx*(.1+k*.08),0,0,0,0,Math.PI/2);add(new T.TorusGeometry(.024-k*.003,.006,4,8),bev,g,sx*(.14+k*.08),0,0,0,Math.PI/2,0)}
+  const c=new T.QuadraticBezierCurve3(new T.Vector3(sx*.3,0,0),new T.Vector3(sx*.38,0,0),new T.Vector3(sx*.37,sx>0?.08:-.08,0));add(new T.TubeGeometry(c,6,.014,5),iron,g);add(new T.DodecahedronGeometry(.028),iron,g,sx*.37,sx>0?.09:-.09,0)}
+ for(const z of [.05,-.05]){add(new T.TorusGeometry(.055,.011,5,14),iron,g,0,.065,z,0,0,0)}
+ // 柄：革巻きと針金巻きの二段、間に金具
+ add(new T.CylinderGeometry(.03,.034,.26,8),lth,g,0,-.17,0);for(let k=0;k<8;k++)add(new T.TorusGeometry(.033,.004,3,8),M(0x6a6a70,{metalness:.7,roughness:.3}),g,0,-.06-k*.028,0,Math.PI/2+.25,0,0);
+ add(new T.CylinderGeometry(.038,.038,.03,8),bev,g,0,-.31,0);
+ add(new T.CylinderGeometry(.034,.03,.2,8),lth,g,0,-.42,0);for(let k=0;k<4;k++)add(new T.TorusGeometry(.034,.006,3,8),M(0x2a1a10),g,0,-.35-k*.045,0,Math.PI/2,0,0);
+ // 柄頭：稜のある洋梨形と頭の鋲
+ add(new T.CylinderGeometry(.028,.045,.04,8),iron,g,0,-.54,0);const pm=add(new T.CylinderGeometry(.04,.06,.12,8),iron,g,0,-.61,0);add(new T.CylinderGeometry(.06,.035,.06,8),iron,g,0,-.7,0);add(new T.SphereGeometry(.018,6,4),bev,g,0,-.74,0);
+ // 柄に結んだ焼け焦げた布
+ const rb=new T.PlaneGeometry(.04,.28,1,5);const rp=rb.attributes.position;for(let i=0;i<rp.count;i++)rp.setX(i,rp.getX(i)+Math.sin(rp.getY(i)*14)*.015);add(rb,M(0x3a1410,{side:T.DoubleSide}),g,.04,-.2,.04,0,.3,.15);add(new T.BoxGeometry(.04,.05,.004),cha,g,.065,-.35,.045,0,.3,.15);
+ return g},
+'halb':()=>// 4 斧槍
+{const g=new THREE.Group();const T=THREE;const bev=M(0xd0d0d8,{metalness:.85,roughness:.18}),blk=M(0x2a2a30,{metalness:.6,roughness:.45});
+ // 八角の柄と、真鍮の鋲を打った螺旋の革巻き
+ add(new T.CylinderGeometry(.03,.034,2.3,8),wood,g,0,0,0);for(let k=0;k<9;k++)add(new T.BoxGeometry(.002,.22,.004),M(0x3a2414),g,Math.sin(k)*.031,-.9+k*.2,Math.cos(k)*.031);
+ for(let k=0;k<14;k++)add(new T.TorusGeometry(.037,.008,3,8),lth,g,0,-.45+k*.05,0,Math.PI/2+.3,0,0);for(let k=0;k<6;k++)rivet(g,Math.sin(k*2)*.04,-.42+k*.12,Math.cos(k*2)*.04,.008);
+ add(new T.TorusGeometry(.045,.012,4,10),brass,g,0,.28,0,Math.PI/2,0,0);add(new T.TorusGeometry(.045,.012,4,10),brass,g,0,-.5,0,Math.PI/2,0,0);
+ // 石突き
+ add(new T.CylinderGeometry(.04,.032,.16,8),iron,g,0,-1.15,0);add(new T.TorusGeometry(.042,.008,4,10),bev,g,0,-1.08,0,Math.PI/2,0,0);add(new T.ConeGeometry(.03,.18,6),iron,g,0,-1.32,0,Math.PI,0,0);
+ // 鉄の舌：4本、鋲を並べる
+ for(let k=0;k<4;k++){const a=k*Math.PI/2+Math.PI/4;add(new T.BoxGeometry(.014,.66,.012),blk,g,Math.sin(a)*.033,.8,Math.cos(a)*.033,0,a,0);for(let j=0;j<5;j++)rivet(g,Math.sin(a)*.04,.53+j*.13,Math.cos(a)*.04,.008)}
+ // 八角の受け口と飾りの節
+ add(new T.CylinderGeometry(.05,.044,.44,8),iron,g,0,1.25,0);for(const y of [1.05,1.25,1.46]){add(new T.CylinderGeometry(.058,.058,.03,8),bev,g,0,y,0)}
+ for(let k=0;k<4;k++){const a=k*Math.PI/2;add(new T.ConeGeometry(.018,.05,4),iron,g,Math.sin(a)*.062,1.46,Math.cos(a)*.062,Math.cos(a)*Math.PI/2,0,-Math.sin(a)*Math.PI/2)}
+ // 穂先：菱形の断面と樋、根元の飾り
+ const sp=new T.Shape();sp.moveTo(-.045,0);sp.lineTo(-.06,.08);sp.lineTo(-.035,.16);sp.lineTo(0,.66);sp.lineTo(.035,.16);sp.lineTo(.06,.08);sp.lineTo(.045,0);sp.closePath();
+ const sg=new T.ExtrudeGeometry(sp,{depth:.008,bevelEnabled:true,bevelThickness:.016,bevelSize:.008,bevelSegments:1});sg.translate(0,1.48,-.004);add(sg,steel,g);
+ for(const z of [.021,-.021])add(new T.BoxGeometry(.008,.42,.002),blk,g,0,1.74,z);
+ for(const sx of [-1,1])for(const z of [.021,-.021]){const e=new T.Shape();e.moveTo(sx*.035,.16);e.lineTo(0,.66);e.lineTo(sx*.022,.16);e.closePath();add(new T.ShapeGeometry(e),bev,g,0,1.48,z)}
+ add(new T.SphereGeometry(.04,8,5),bev,g,0,1.5,0).scale.set(1,.6,1);
+ // 斧刃：三日月の刃、上の角は尖り、透かし彫りの十字と円、縁取りの線
+ const ax=new T.Shape();ax.moveTo(0,-.12);ax.lineTo(.13,-.17);ax.lineTo(.17,-.27);ax.quadraticCurveTo(.52,.0,.24,.46);ax.lineTo(.2,.36);ax.lineTo(.14,.34);ax.lineTo(0,.18);ax.closePath();
+ const h1=new T.Path();h1.moveTo(.1,.0);h1.lineTo(.13,.0);h1.lineTo(.13,.06);h1.lineTo(.17,.06);h1.lineTo(.17,.09);h1.lineTo(.13,.09);h1.lineTo(.13,.14);h1.lineTo(.1,.14);h1.lineTo(.1,.09);h1.lineTo(.06,.09);h1.lineTo(.06,.06);h1.lineTo(.1,.06);h1.closePath();ax.holes.push(h1);
+ for(const [cx,cy] of [[.21,-.08],[.24,.22]]){const h=new T.Path();h.absarc(cx,cy,.022,0,Math.PI*2,true);ax.holes.push(h)}
+ const ag=new T.ExtrudeGeometry(ax,{depth:.018,bevelEnabled:true,bevelThickness:.008,bevelSize:.008,bevelSegments:1,curveSegments:12});ag.translate(.045,1.24,-.009);add(ag,steel,g);
+ const ec=new T.QuadraticBezierCurve3(new T.Vector3(.215,.97,0),new T.Vector3(.565,1.24,0),new T.Vector3(.285,1.7,0));add(new T.TubeGeometry(ec,14,.01,3),bev,g);
+ for(const z of [.019,-.019]){const bc=new T.QuadraticBezierCurve3(new T.Vector3(.17,1.02,z),new T.Vector3(.47,1.24,z),new T.Vector3(.24,1.6,z));add(new T.TubeGeometry(bc,12,.004,3),blk,g)}
+ // 紋章：金の盾形（両面）
+ const em=new T.Shape();em.moveTo(-.05,.05);em.lineTo(.05,.05);em.lineTo(.05,-.01);em.quadraticCurveTo(0,-.075,-.05,-.01);em.closePath();for(const z of [.018,-.024])add(new T.ExtrudeGeometry(em,{depth:.006,bevelEnabled:false}),gold,g,.31,1.3,z);
+ add(new T.TorusGeometry(.016,.004,3,10),dark,g,.31,1.32,.026);add(new T.BoxGeometry(.01,.05,.004),dark,g,.31,1.29,.026);
+ for(const y of [1.13,1.42])rivet(g,.075,y,.02,.012);
+ // 鉤爪：稜と、先の反り、付け根の透かし
+ const hk=new T.Shape();hk.moveTo(0,-.06);hk.lineTo(-.1,-.04);hk.quadraticCurveTo(-.26,-.02,-.38,.2);hk.quadraticCurveTo(-.33,.1,-.22,.07);hk.quadraticCurveTo(-.14,.06,-.08,.09);hk.lineTo(0,.08);hk.closePath();const hh=new T.Path();hh.absarc(-.07,.015,.018,0,Math.PI*2,true);hk.holes.push(hh);
+ const hg=new T.ExtrudeGeometry(hk,{depth:.016,bevelEnabled:true,bevelThickness:.01,bevelSize:.007,bevelSegments:1,curveSegments:10});hg.translate(-.045,1.27,-.008);add(hg,steel,g);
+ for(const z of [.019,-.019]){const c=new T.QuadraticBezierCurve3(new T.Vector3(-.1,1.28,z),new T.Vector3(-.26,1.3,z),new T.Vector3(-.4,1.46,z));add(new T.TubeGeometry(c,8,.004,3),blk,g)}
+ // 受け口の下の房飾り
+ for(let k=0;k<7;k++){const a=k/7*Math.PI*2;add(new T.CylinderGeometry(.006,.004,.14,3),M(0x6a1010),g,Math.sin(a)*.05,.98,Math.cos(a)*.05,Math.cos(a)*.15,0,-Math.sin(a)*.15)}add(new T.TorusGeometry(.05,.01,4,10),M(0x8a2a1a),g,0,1.04,0,Math.PI/2,0,0);
+ // 焼け残った旗：紋章入り、焦げた縁、紐で柄に結ぶ
+ const fs=new T.Shape();fs.moveTo(0,0);fs.lineTo(.26,0);fs.lineTo(.24,-.16);fs.lineTo(.28,-.24);fs.lineTo(.2,-.3);fs.lineTo(.22,-.42);fs.lineTo(.13,-.38);fs.lineTo(.1,-.5);fs.lineTo(.05,-.42);fs.lineTo(0,-.48);fs.closePath();const fh=new T.Path();fh.moveTo(.16,-.1);fh.lineTo(.2,-.12);fh.lineTo(.18,-.18);fh.closePath();fs.holes.push(fh);
+ const fg=new T.ShapeGeometry(fs);const ps=fg.attributes.position;for(let i=0;i<ps.count;i++)ps.setZ(i,Math.sin(ps.getX(i)*18)*.02+Math.sin(ps.getY(i)*9)*.012);const fl=new T.Group();g.add(fl);fl.position.set(-.035,1.02,0);fl.rotation.y=Math.PI+.3;
+ add(fg,cloth,fl);add(new T.CircleGeometry(.05,6),gold,fl,.1,-.17,.025);add(new T.BoxGeometry(.012,.07,.004),dark,fl,.1,-.17,.03);add(new T.BoxGeometry(.05,.012,.004),dark,fl,.1,-.155,.03);
+ for(const [x,y] of [[.2,-.3],[.1,-.48],[.25,-.15],[.02,-.45]])add(new T.CircleGeometry(.025,5),M(0x1a0806,{side:T.DoubleSide}),fl,x,y,.022);
+ for(const y of [1.0,.9])add(new T.TorusGeometry(.04,.006,3,8),M(0x6a5030),g,0,y,0,Math.PI/2,0,0);
+ return g}};
+return B[kind]();}
+/* 主の武器を差し替える（ふつうの敵は今のまま） */
+function bossWeaponSwap(e,B){const r=e.rig;
+ if(B.type==='exec'){/* 墓守：右腕は肘から先がなく、切り口に娘の棺を鎖で縛りつけている */
+  r.foreR.traverse(o=>{if(o.isMesh)o.visible=false});if(e.zbCoffin)e.zbCoffin.visible=false;
+  const h=grp(r.foreR,0,0,0),w=makeBossWeapon('coffin'),s=.55;w.scale.setScalar(s);w.position.y=-1.28*s;h.add(w);r.coffin=w;r.coffinY0=w.position.y;r.coffinLid=w.children[1];r.wtip=grp(h,0,-(1.28+.6)*s,0);r.wbase=grp(h,0,-1.28*s,0)}
+ else if(B.type==='exorcist'){/* 審問官：錫杖の代わりに、鎖で手首につないだ罪状の書を左手に持つ */
+  r.handL.traverse(o=>{if(o.isMesh&&o.parent!==r.handL)o.visible=false});
+  const h=grp(r.handL,0,-.12,.02),w=makeBossWeapon('book');w.scale.setScalar(.85);w.rotation.set(0,Math.PI/2,0);w.position.set(0,-.12,0);h.add(w);r.book=w}
+ else if(B.type==='knight'){/* 灰被りの騎士：盾を捨て、煤けたツヴァイヘンダーを両手で握る */
+  r.handR.traverse(o=>{if(o.isMesh&&o.parent!==r.handR)o.visible=false});r.handL.traverse(o=>{if(o.isMesh&&o.parent!==r.handL)o.visible=false});
+  const h=grp(r.handR,0,-.06,0),w=makeBossWeapon('zwei'),s=.8;w.scale.setScalar(s);w.rotation.x=Math.PI;w.position.y=-.15*s;h.add(w);r.zwei=w;r.grip=grp(h,0,.27*s,0);r.wtip=grp(h,0,-1.85*s,0);r.wbase=grp(h,0,-.95*s,0)}}
 function decorZoneBoss(e,B){const r=e.rig,mats=[];const SM=(c,o)=>{const m=M(c,o);mats.push(m);return m};
  const hideG=(par,keys)=>{const gs=keys.map(k=>GC[k]).filter(Boolean);par.children.forEach(c=>{if(c.isMesh&&gs.includes(c.geometry))c.visible=false})};
  if(B.type==='exec'){/* 墓守の大処刑人：背負った棺、全身の鎖、骨の仮面 */
@@ -4329,7 +4512,7 @@ function ph2Look(e,stage){const r=e.rig,B=e.zb,t=B?B.type:'boss',sc=e.sc||1;
  const fl=[];const flameM=c=>new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false});
  let aura=0xffffff;
  if(t==='exec'){aura=0xff3a1a;// 棺が砕け、鎖が赤熱し、仮面の奥で目が光る
-  if(e.zbCoffin){const p=new V();e.zbCoffin.getWorldPosition(p);e.zbCoffin.visible=false;burst(p,0x3a2414,30,6,4,.9);burst(p,0xd8cfb4,14,5,3,.8)}
+  if(r.coffinLid&&r.coffinLid.visible){const p=new V();r.coffinLid.getWorldPosition(p);r.coffinLid.visible=false;burst(p,0x3a2414,30,6,4,.9);burst(p,0xd8cfb4,14,5,3,.8);noise(.5,.3,1200,1,'lowpass');tone(120,.5,'sawtooth',.08,60)}
   for(const mt of e.mats)if(mt.metalness>.5)setE(mt,0xff2a08,.9);
   for(const sx of [-.05,.05])add([gc('p2Eye',()=>new THREE.BoxGeometry(.035,.02,.02)),flameM(0xff3a1a)],r.head,sx,.13,.2);
   for(const sd of [-1,1]){const f=add([gc('p2Fl',()=>{const g=new THREE.ConeGeometry(.09,.4,5);g.translate(0,.2,0);return g}),flameM(0xff4a10)],r.chest,sd*.24,.42,-.05);fl.push(f)}}
@@ -6075,7 +6258,7 @@ function finFlick(){/* 剣を横へ振って血を払う：右側の床に細い
  tone(1500,.12,'triangle',.03,1100);noise(.12,.12,3500,3);burstDir(P.pos.clone().addScaledVector(side,.7).addScaledVector(fw,.6).setY(1),side,0x4a0808,8,4,.25,.3,.4);
  for(let k=0;k<4;k++)later(.08+k*.03,()=>fxDecal(P.pos.clone().addScaledVector(side,1+k*.3).addScaledVector(fw,.5+k*.1),0x3a0606,rand(.08,.14),7))}
 /* 盾を弾き飛ばす：溜め斬りが盾持ちに当たると、盾が宙を舞って床に転がる。拾い直すことはできない */
-function shieldOff(e,toP){const r=e.rig,sh=r.shield||r.handL.children.find(c=>c.isGroup&&c.children.length);if(!sh)return;e.noShield=true;
+function shieldOff(e,toP){if(e.zb&&e.type==='knight')return;/* 灰被りの騎士は剣の根元で受けている：崩されても盾は落ちない */const r=e.rig,sh=r.shield||r.handL.children.find(c=>c.isGroup&&c.children.length);if(!sh)return;e.noShield=true;
  e.g.updateMatrixWorld(true);level.attach(sh);const away=toP+Math.PI+rand(-.5,.5),sp=rand(3.2,4.4),v=new V(Math.sin(away)*sp,rand(4.2,5.2),Math.cos(away)*sp),spin=new V(rand(-9,9),rand(-6,6),rand(-9,9));
  const big=e.type==='shield',rest=.012;let bounced=0,done=false;
  tone(1650,.5,'triangle',.09,1250);tone(2600,.35,'square',.03,2100);noise(.3,.25,3800,4);G.hitstop=Math.max(G.hitstop,.12);G.shake=Math.max(G.shake||0,.3);
@@ -6109,14 +6292,22 @@ function hitEnemy(e,dmg,o){if(e.sub)return;if(e.st==='sleep'&&bossHome(e))return
  if((o.stagger&&(e.type!=='exec'||o.guardBreak))||((e.type==='ghoul'||e.type==='archer'||e.type==='beast'||e.type==='nun'||e.type==='digger'||e.type==='wolf'||e.type==='choir'||e.type==='xbow')&&dmg>=25)){if(!e.broken){const keep=e.st==='stagger'&&e.parried;e.st='stagger';e.t=0;if(!keep){e.parried=false;e.stagDur=.45}hideTele(e)}}
 }
 const isBig=(a,e)=>a.parry===false||(a.dmg||0)>=20||e.type==='boss'||!!e.zb;
-function startAtk(e,a){if(!a._s&&(e.dmgMul||e.sc)){a={...a,_s:1};if(a.dmg)a.dmg=Math.round(a.dmg*(e.dmgMul||1));if(e.sc&&!a.tx&&!a.leap){const k=1+(e.sc-1)*.7;if(a.r)a.r*=k;if(a.off)a.off*=k}else if(e.sc&&a.r)a.r*=1+(e.sc-1)*.4}if((e.zb||e.type==='boss')&&a.kind==='circle'&&!a.pillar&&!a.leap&&!a.rite&&a.tx===undefined&&!a.sty){a={...a};if(a.r>3)a.sty=Math.random()<.5?'spin':'jump';else{const L=['side','over','thrust'].filter(x=>x!==e.lastSty);a.sty=L[Math.floor(Math.random()*L.length)];/* 構えと当たり方を揃える：薙ぎは自分の周り（下がれば避けられる）、突きは遠く細く（横へずれれば避けられる） */if(a.sty==='side'){a.r*=1.15;a.off=(a.off||0)*.3}else if(a.sty==='thrust'){a.off=(a.off||0)+a.r*.55;a.r*=.68}}e.lastSty=a.sty}
- if(e.type==='boss'&&!a._n){a={...a,_n:1};const stc=a.next?'dual':a.kind==='spears'?'spears':a.kind==='charge'?'thrust':a.pillar?'impact':a.leap?'pounce':a.sty==='spin'?'spin':a.sty==='jump'?'pounce':a.sty==='side'?'sweep':a.sty==='over'?'slam':a.sty==='thrust'?'thrust':null;
+function startAtk(e,a){if(!a._s&&(e.dmgMul||e.sc)){a={...a,_s:1};if(a.dmg)a.dmg=Math.round(a.dmg*(e.dmgMul||1));if(e.sc&&!a.tx&&!a.leap){const k=1+(e.sc-1)*.7;if(a.r)a.r*=k;if(a.off)a.off*=k}else if(e.sc&&a.r)a.r*=1+(e.sc-1)*.4}if(e.zb&&e.type==='exec'&&a.kind==='circle'&&!a.sty&&!a.leap&&!a.pillar&&a.tx===undefined){a={...a,sty:a.r>3?'spin':'over',coffin:a.r<=3}}
+ if((e.zb||e.type==='boss')&&a.kind==='circle'&&!a.pillar&&!a.leap&&!a.rite&&a.tx===undefined&&!a.sty){a={...a};if(a.r>3)a.sty=Math.random()<.5?'spin':'jump';else{const L=['side','over','thrust'].filter(x=>x!==e.lastSty);a.sty=L[Math.floor(Math.random()*L.length)];/* 構えと当たり方を揃える：薙ぎは自分の周り（下がれば避けられる）、突きは遠く細く（横へずれれば避けられる） */if(a.sty==='side'){a.r*=1.15;a.off=(a.off||0)*.3}else if(a.sty==='thrust'){a.off=(a.off||0)+a.r*.55;a.r*=.68}}e.lastSty=a.sty}
+ if((e.type==='boss'||e.zb)&&!a._n){a={...a,_n:1};const stc=bossStc(e,a);
   if(stc){a.stc=stc;a.hold=BST_HD[stc];a.wind=BST_RD[stc]+a.hold;if(a.sty==='jump')a.hopAt=BST_RD[stc]/a.wind;if(a.next)a.next={...a.next,_n:1}}}
  e.atk=a;e.st='wind';e.t=0;{/* 予兆の閃き：弾ける攻撃は金、弾けない攻撃は赤 */const a0=a,tip=e.rig&&(e.rig.wtip||e.rig.handR);if(tip&&a.wind>.35)later(Math.max(.05,a.wind-.34),()=>{if(e.st!=='wind'||e.atk!==a0)return;const q=new V();tip.getWorldPosition(q);impactFx(q,a0.parry===false?0xff5a3a:0xffe6a8,.5*Math.min(1.6,e.sc||1));tone(a0.parry===false?520:1500,.12,'sine',.025,a0.parry===false?380:1900)})}e.tele.tm.color.setHex(a.parry===false?0xc77825:0xb0402e);if(Math.hypot(e.pos.x-P.pos.x,e.pos.z-P.pos.z)<13){(a.parry===false?SFX.teleO:SFX.teleR)();if(isBig(a,e)){const c=a.parry===false?0xff8a2a:0xff3a2a;burst(e.pos.clone().setY(2.3*(e.sc||1)+(e.type==='exec'?.6:0)),c,10,1.2,2.5,.45);tone(a.parry===false?320:700,.35,'sawtooth',.035,a.parry===false?520:1200)}}}
 function teleCenter(e,a){if(a.tx!==undefined)return new V(a.tx,0,a.tz);return new V(e.pos.x+Math.sin(e.face)*a.off,0,e.pos.z+Math.cos(e.face)*a.off)}
 function updateTele(e){const a=e.atk,k=clamp(e.t/a.wind,0,1),tm=e.tele.tm;tm.opacity=(.12+.5*k);
  if(a.kind==='circle'){const c=teleCenter(e,a),m=e.tele.circ;m.visible=true;m.position.set(c.x,.07,c.z);m.scale.setScalar(a.r*(.4+.6*k))}
  else{const m=e.tele.line;m.visible=true;m.position.set(e.pos.x,.07,e.pos.z);m.rotation.y=e.face;const L=a.L||(a.kind==='shot'||a.kind==='spears'?14:a.kind==='chain'?11:a.kind==='flask'?12:13),W=a.W||(a.kind==='shot'?.22:a.kind==='spears'?.5:a.kind==='chain'?.3:a.kind==='flask'?.4:2.2);m.scale.set(W,1,L)}}
+/* 墓守：棺を床に叩きつける。めり込んで1.5秒抜けず、鎖が張って本人も動けない＝攻めどき */
+function coffinLand(e,c){G.shake=Math.max(G.shake||0,.45);SFX.heavy();tone(60,.5,'sine',.14,40);noise(.4,.3,600,1.2,'lowpass');burst(c.clone().setY(.2),0x4a3a2a,28,5,3,.8);burst(c.clone().setY(.3),0x2a2018,12,3,2,.9);
+ later(1.5,()=>{if(e.st==='dead')return;const q=new V();(e.rig.coffin||e.rig.foreR).getWorldPosition(q);burst(q.setY(.3),0x4a3a2a,16,4,3,.6);noise(.3,.2,900,1.5,'lowpass');tone(90,.3,'sawtooth',.06,60)});
+ coffinSpill(e,c)}
+/* 第2形態：ふたの外れた棺から、振るたびに死者がこぼれ落ちる（娘だけは出てこない） */
+function coffinSpill(e,c){if(!(e.zb&&e.type==='exec')||(e.phase||0)<1||Math.random()>.45)return;if(enemies.filter(o=>o.summoned&&o.st!=='dead').length>=3)return;
+ const x=c.x+rand(-.8,.8),z=c.z+rand(-.8,.8);omenSpawn(x,z,()=>{if(e.st==='dead')return;const o=spawnEnemy('ghoul',x,z,-1);resolve(o.pos,o.rad);o.st='chase';o.cd=1.2;o.summoned=true;emerge(o);burst(o.pos.clone().setY(.4),0x6a7a5a,20,3,4,.8)},.2)}
 function endAtk(e,rec){e.st='rec';e.t=0;e.recDur=rec;const d=DEF[e.type];e.cd=d.cd?rand(d.cd[0],d.cd[1]):rand(.3,1.1)*(G.phase2?.6:1);
  /* 主と仇は攻撃のあと「様子見」に入る：構え直して間合いを測り、横へ回り込むだけで攻撃しない。形態が進むほど短くなる */
  if(e.zb||e.type==='boss'){const ph=Math.max(e.phase||0,G.phase3?2:G.phase2?1:0);e.watch=ph>=2?rand(.5,.8):ph>=1?rand(.8,1.1):rand(1.1,1.5);e.wR=rand(3,5);e.cd=Math.min(e.cd,.25)}}
@@ -6147,8 +6338,9 @@ function execAtk(e){
   if(a.rite)burst(c.clone().setY(1.2),0xffe9a8,26,3,4,.8);
   if(a.leap){burst(e.pos.clone().setY(1),0xc9a54a,20,4,4,.6);e.pos.set(c.x,0,c.z);resolve(e.pos,e.rad);burst(c.clone().setY(.4),0xc9a54a,30,8,3,.7)}
   if(a.pillar){const pl=new THREE.Mesh(pillarGeo,new THREE.MeshBasicMaterial({color:0xffe9a8,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false,side:DS}));pl.position.set(c.x,0,c.z);pl.scale.set(a.r*.95,1.6,a.r*.95);level.add(pl);G.fx.push({m:pl,t:.6});tone(900,.5,'sine',.06,300)}
-  if(a.sty==='spin'){/* 剣が実際に通る、回転の真ん中で当たる */later(SPIN_T*.5,()=>{if(e.st==='dead'||e.st==='stagger')return;if(Math.hypot(P.pos.x-c.x,P.pos.z-c.z)<=a.r+.35*fsc())hurtPlayer(a.dmg,e,a.parry!==false)})}
+  if(a.sty==='spin'){/* 剣が実際に通る、回転の真ん中で当たる */if(e.zb&&e.type==='exec')later(SPIN_T,()=>coffinSpill(e,c));later(SPIN_T*.5,()=>{if(e.st==='dead'||e.st==='stagger')return;if(Math.hypot(P.pos.x-c.x,P.pos.z-c.z)<=a.r+.35*fsc())hurtPlayer(a.dmg,e,a.parry!==false)})}
   else if(Math.hypot(P.pos.x-c.x,P.pos.z-c.z)<=a.r+.35*fsc()){const hr=hurtPlayer(a.dmg,e,a.parry!==false);if(a.rite&&hr!=='miss'&&hr!=='none')exorcise(30);if(e.st==='stagger')return}
+  if(a.coffin){coffinLand(e,c);endAtk(e,Math.max(a.rec,1.6));e.stuckT=G.time;return}
   if(a.next){startAtk(e,a.next);return}
   if(a.pillar>1){startAtk(e,{...a,pillar:a.pillar-1,tx:P.pos.x,tz:P.pos.z,wind:.55,_s:1});return}
   endAtk(e,a.rec)}
@@ -6167,10 +6359,14 @@ function execAtk(e){
  else if(a.kind==='charge'){e.st='dash';e.t=0;e.dashHit=false}
  else if(a.kind==='lance'){const fx=Math.sin(e.face),fz=Math.cos(e.face),dx=P.pos.x-e.pos.x,dz=P.pos.z-e.pos.z,al=dx*fx+dz*fz,lat=Math.abs(dx*fz-dz*fx);
   SFX.swing();burst(new V(e.pos.x+fx*a.L*.8,1.1,e.pos.z+fz*a.L*.8),0xd8cfb4,8,3,1,.3);
-  if(al>-.3&&al<a.L+.3*fsc()&&lat<a.W/2+.4*fsc()){hurtPlayer(a.dmg,e,true);if(e.st==='stagger')return}endAtk(e,a.rec)}
+  if(al>-.3&&al<a.L+.3*fsc()&&lat<a.W/2+.4*fsc()){const hr=hurtPlayer(a.dmg,e,true);if(e.st==='stagger')return;
+   if(a.hook&&hr!=='miss'&&hr!=='none'&&hr!=='parry'){/* 鉤爪にかけて手前へ引き寄せる */const sc=e.sc||1,tx=e.pos.x+fx*1.7*sc,tz=e.pos.z+fz*1.7*sc,x0=P.pos.x,z0=P.pos.z;setSt('stagger');noise(.25,.2,2500,2);tone(300,.2,'sawtooth',.05,180);
+    cfx.push({t:0,dur:.22,up:f=>{const k=eOut3(Math.min(1,f.t/.22));P.pos.x=x0+(tx-x0)*k;P.pos.z=z0+(tz-z0)*k;resolve(P.pos,.4)}});
+    if(a.next){endAtk(e,.3);later(.25,()=>{if(e.st==='dead'||e.st==='stagger')return;e.face=Math.atan2(P.pos.x-e.pos.x,P.pos.z-e.pos.z);startAtk(e,a.next)});return}}}
+  endAtk(e,a.rec)}
 }
 function bossSummon(e,msg){showMsg(msg||'聖騎士が死者を呼び起こした',1.8);tone(160,.8,'sawtooth',.1,60);
- for(let k=0;k<2;k++){const a=e.face+(k?1.4:-1.4),x=e.pos.x+Math.sin(a)*2.5,z=e.pos.z+Math.cos(a)*2.5;omenSpawn(x,z,()=>{if(e.st==='dead')return;const o=spawnEnemy('ghoul',x,z,bossRoom.id);resolve(o.pos,o.rad);o.st='chase';o.cd=1.2;o.summoned=true;emerge(o);burst(o.pos.clone().setY(.4),0x6a7a5a,20,3,4,.8)})}}
+ for(let k=0;k<2;k++){const a=e.face+(k?1.4:-1.4),x=e.pos.x+Math.sin(a)*2.5,z=e.pos.z+Math.cos(a)*2.5;omenSpawn(x,z,()=>{if(e.st==='dead')return;const o=spawnEnemy('ghoul',x,z,-1);resolve(o.pos,o.rad);o.st='chase';o.cd=1.2;o.summoned=true;emerge(o);burst(o.pos.clone().setY(.4),0x6a7a5a,20,3,4,.8)})}}
 function exorcise(g){if(G.demon==='legion')G.legion=Math.max(0,(G.legion||0)-50);if(G.releaseT>0)endRelease();addGauge(g);showMsg('エクソシストに悪魔を祓われた。代償が近づく',2.2);burst(P.pos.clone().setY(1.2),0xffe9a8,24,3,4,.8);tone(1200,.6,'sine',.08,600)}
 function updateEnemy(e,dt){
  if(e.confFx&&e.st==='dead')unconfuse(e);
@@ -6265,6 +6461,7 @@ function updateEnemy(e,dt){
      if(G.phase2&&(!e.sumT||G.time-e.sumT>15)&&minions<3){e.sumT=G.time;bossSummon(e);e.cd=1.2}
      else if(G.phase2&&Math.random()<.22)startAtk(e,{kind:'circle',pillar:3,tx:P.pos.x,tz:P.pos.z,wind:.75,r:1.7,dmg:22,parry:false,rec:.8});
      else if(G.phase2&&dist>5&&e.los&&Math.random()<.35)startAtk(e,{kind:'circle',leap:true,tx:P.pos.x,tz:P.pos.z,wind:1.0,r:3.4,dmg:28,parry:false,rec:1.1});
+     else if(Math.max(e.phase||0,G.phase3?2:G.phase2?1:0)>=1&&dist>2.6&&dist<6&&e.los&&Math.random()<.3){const fin=Math.max(e.phase||0,G.phase3?2:0)>=2;startAtk(e,{kind:'lance',hook:true,wind:.8,L:5.8,W:1.2,dmg:8,parry:true,rec:.7,next:fin?{kind:'circle',off:1.7,r:1.9,dmg:26,parry:true,rec:1.1,sty:'over',wind:.42}:null})}
      else if(dist>5&&dist<13&&e.los&&Math.random()<.35)startAtk(e,{kind:'spears',wind:G.phase3?.55:.7,dmg:16,parry:true,rec:.9});
      else
      if(dist>7.5&&e.los&&Math.random()<.6)startAtk(e,{kind:'charge',wind:ph?.65:.85,parry:true,rec:1});
