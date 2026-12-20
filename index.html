@@ -4693,7 +4693,7 @@ function zoneBossSpecial(e,dist,toP){if(!e.zb||e.cd>0||!e.los)return false;const
  if(B.sp==='summon'&&(!e.sumT||G.time-e.sumT>18)&&enemies.filter(o=>o.summoned&&o.st!=='dead').length<2){e.sumT=G.time;bossSummon(e,'大処刑人が鎖を鳴らし、死者を呼んだ');e.cd=1.2;return true}
  if(Math.random()>.35)return false;
  if(B.sp==='pillar'){startAtk(e,{kind:'circle',pillar:3,tx:P.pos.x,tz:P.pos.z,wind:.8,r:1.6,dmg:18,parry:false,rec:.9});return true}
- if(B.sp==='leap'&&dist>4){startAtk(e,{kind:'circle',leap:true,tx:P.pos.x,tz:P.pos.z,wind:1.0,r:2.2,dmg:24,parry:false,rec:1.1});return true}
+ if(B.sp==='leap'&&dist>4){startAtk(e,{kind:'circle',leap:true,tx:P.pos.x,tz:P.pos.z,wind:1.0,r:2.2,dmg:24,parry:'heavy',rec:1.1});return true}
  if(B.sp==='summon'&&dist>4){startAtk(e,{kind:'chain',wind:.6,dmg:8,parry:true,rec:.4});return true}
  return false}
 function setWalls(all){
@@ -6225,7 +6225,7 @@ function updLocket(dt){const m=HERO.r&&HERO.r.lkt&&HERO.r.lkt.children[0];if(!m)
 function hurtPlayer(dmg,src,parryable){if(src&&src.buffT>0)dmg*=1.5;
  if(P.st==='dead')return 'none';
  if(P.iframe>0||P.st==='finish')return 'miss';
- if(parryable&&P.st==='parry'&&P.t<(G.perks&&G.perks.bell?.27:.2)){parryOk(src);return 'parry'}
+ if(parryable&&P.st==='parry'&&P.t<(G.perks&&G.perks.bell?.27:.2)){parryOk(src,parryable==='heavy');return 'parry'}
  if(DEV.on&&DEV.god)return 'miss';
  dmg*=G.releaseT>0?.3:1;if(G.perks&&G.perks.cloak)dmg*=.9;P.hp-=dmg;if(G.perks&&G.perks.elixir&&!G.elixUsed&&P.hp>0&&P.hp<P.maxHp*.25){G.elixUsed=true;P.hp=Math.min(P.maxHp,P.hp+P.maxHp*.5);later(.3,()=>{SFX.heal();showMsg('予備の霊薬を飲んだ',1.4)})}G.shake=.3;SFX.hurt();if(P.hp/P.maxHp<.5&&P.hp>0)later(.28,()=>heartBeat(.75));if(G.releaseT>0&&HERO.df>.45&&src)dmHurt(src);
  const v=$('vig');v.style.opacity=1;setTimeout(()=>v.style.opacity=0,180);
@@ -6236,12 +6236,15 @@ function hurtPlayer(dmg,src,parryable){if(src&&src.buffT>0)dmg*=1.5;
  if(P.hp<=0&&!tryLove()){P.hp=0;P.st='dead';P.t=0;G.endT=1.8;G.win=false;SFX.kill()}
  return 'hit';
 }
-function parryOk(src){
+function parryOk(src,heavy){
  G.hitstop=.14;addGauge(-8);SFX.parry();
  P.iframe=.7;P.parryGlow=.7;
  /* 鍔迫り合い：刃と刃が噛み合った所で火花が散る */let at=new V(0,-.55,0);HERO.sword.localToWorld(at);if(at.distanceTo(P.pos)>3)at=P.pos.clone().lerp(src.pos,.45).setY(1.2);burst(at,0xfff2c8,8,5,2,.3);burst(at,0xffd27a,10,8,1.2,.2);impactFx(at,0xfff6d8,.8);tone(2400,.35,'triangle',.06,1800);tone(3100,.5,'triangle',.045,2900);tone(4700,.25,'sine',.03,4400);tone(220,.18,'square',.035,90);G.shake=Math.max(G.shake||0,.3);P.clashT=.32;G.slowmo=.32;G.slowK=.22;
  if(G.demon==='time'){G.slowT=Math.max(G.slowT,2+tier()*.5);tone(600,.5,'sine',.06,150)}
  if(src.isProj)return;
+ /* 重い攻撃は弾いても相手は怯まず、主人公の方が押し戻される（すぐには斬り返せない） */
+ if(heavy){const a=Math.atan2(P.pos.x-src.pos.x,P.pos.z-src.pos.z),x0=P.pos.x,z0=P.pos.z,tx=x0+Math.sin(a)*1.5,tz=z0+Math.cos(a)*1.5;tone(140,.3,'sawtooth',.05,70);noise(.25,.18,700,1.2,'lowpass');burst(P.pos.clone().setY(.1),0x8a7a66,10,2.5,2,.5);
+  cfx.push({t:0,dur:.22,up:f=>{const k=eOut3(Math.min(1,f.t/.22));P.pos.x=x0+(tx-x0)*k;P.pos.z=z0+(tz-z0)*k;resolve(P.pos,.4)}});if(postOK(src))addPost(src,1);return}
  src.st='stagger';src.t=0;src.stagDur=src.type==='boss'?1.0:1.6;src.parried=true;hideTele(src);
  if(postOK(src))addPost(src,1);
 }
@@ -6369,8 +6372,8 @@ function execAtk(e){
   if(a.rite)burst(c.clone().setY(1.2),0xffe9a8,26,3,4,.8);
   if(a.leap){burst(e.pos.clone().setY(1),0xc9a54a,20,4,4,.6);e.pos.set(c.x,0,c.z);resolve(e.pos,e.rad);burst(c.clone().setY(.4),0xc9a54a,30,8,3,.7)}
   if(a.pillar){const pl=new THREE.Mesh(pillarGeo,new THREE.MeshBasicMaterial({color:0xffe9a8,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false,side:DS}));pl.position.set(c.x,0,c.z);pl.scale.set(a.r*.95,1.6,a.r*.95);level.add(pl);G.fx.push({m:pl,t:.6});tone(900,.5,'sine',.06,300)}
-  if(a.sty==='spin'){/* 剣が実際に通る、回転の真ん中で当たる */if(e.zb&&e.type==='exec')later(SPIN_T,()=>coffinSpill(e,c));later(SPIN_T*.5,()=>{if(e.st==='dead'||e.st==='stagger')return;if(Math.hypot(P.pos.x-c.x,P.pos.z-c.z)<=a.r+.35*fsc())hurtPlayer(a.dmg,e,a.parry!==false)})}
-  else if(Math.hypot(P.pos.x-c.x,P.pos.z-c.z)<=a.r+.35*fsc()){const hr=hurtPlayer(a.dmg,e,a.parry!==false);if(a.rite&&hr!=='miss'&&hr!=='none')exorcise(30);if(e.st==='stagger')return}
+  if(a.sty==='spin'){/* 剣が実際に通る、回転の真ん中で当たる */if(e.zb&&e.type==='exec')later(SPIN_T,()=>coffinSpill(e,c));later(SPIN_T*.5,()=>{if(e.st==='dead'||e.st==='stagger')return;if(Math.hypot(P.pos.x-c.x,P.pos.z-c.z)<=a.r+.35*fsc())hurtPlayer(a.dmg,e,a.parry===false?false:(a.parry||true))})}
+  else if(Math.hypot(P.pos.x-c.x,P.pos.z-c.z)<=a.r+.35*fsc()){const hr=hurtPlayer(a.dmg,e,a.parry===false?false:(a.parry||true));if(a.rite&&hr!=='miss'&&hr!=='none')exorcise(30);if(e.st==='stagger')return}
   if(a.coffin){coffinLand(e,c);endAtk(e,Math.max(a.rec,1.6));e.stuckT=G.time;return}
   if(a.next){startAtk(e,a.next);return}
   if(a.pillar>1){startAtk(e,{...a,pillar:a.pillar-1,tx:P.pos.x,tz:P.pos.z,wind:.55,_s:1});return}
@@ -6461,7 +6464,7 @@ function updateEnemy(e,dt){
    else if(e.type==='exec'){const a=chaseAngle(e,toP,dist);e.face=turnToward(e.face,dist>2.8?a:toP,2.6*dt);
     if(e.cd<=0&&e.los&&dist>4.5&&dist<10.5&&Math.random()<.6)startAtk(e,{kind:'chain',wind:.7,dmg:8,parry:true,rec:.5});
     else if(dist>2.8)moveDir(e,a,d.speed,dt);
-    else if(e.cd<=0&&e.los){if(Math.random()<.55)startAtk(e,{kind:'circle',wind:1.05,off:.4,r:3.3,dmg:28,parry:false,rec:1.1});else startAtk(e,{kind:'circle',wind:.8,off:1.8,r:1.6,dmg:24,parry:true,rec:.9})}}
+    else if(e.cd<=0&&e.los){if(Math.random()<.55)startAtk(e,{kind:'circle',wind:1.05,off:.4,r:3.3,dmg:28,parry:'heavy',rec:1.1});else startAtk(e,{kind:'circle',wind:.8,off:1.8,r:1.6,dmg:24,parry:'heavy',rec:.9})}}
    else if(e.type==='exorcist'){const a=chaseAngle(e,toP,dist);
     if(!e.los||dist>12){e.face=turnToward(e.face,a,6*dt);moveDir(e,a,d.speed,dt)}
     else{e.face=turnToward(e.face,toP,6*dt);
@@ -6478,7 +6481,7 @@ function updateEnemy(e,dt){
     if(e.cd<=0&&e.los&&dist>3&&dist<9.5&&Math.random()<.7){e.face=toP;startAtk(e,{kind:'charge',wind:.75,parry:false,rec:.9,dmg:16,spd:15,dur:.5,L:8,W:1.4})}
     else if(dist>1.9)moveDir(e,a,d.speed,dt);else if(e.cd<=0)startAtk(e,{kind:'circle',wind:.4,off:.95,r:1.1,dmg:10,parry:true,rec:.7})}
    else if(e.type==='guard'){const a=chaseAngle(e,toP,dist);e.face=turnToward(e.face,dist>4?a:toP,3.4*dt);
-    if(dist<4.3&&e.cd<=0&&e.los){if(Math.random()<.62)startAtk(e,{kind:'lance',wind:.75,L:4.6,W:.8,dmg:22,parry:true,rec:.9});else startAtk(e,{kind:'circle',wind:1.05,off:0,r:3.2,dmg:24,parry:false,rec:1.1})}
+    if(dist<4.3&&e.cd<=0&&e.los){if(Math.random()<.62)startAtk(e,{kind:'lance',wind:.75,L:4.6,W:.8,dmg:22,parry:true,rec:.9});else startAtk(e,{kind:'circle',wind:1.05,off:0,r:3.2,dmg:24,parry:'heavy',rec:1.1})}
     else if(dist>3.6)moveDir(e,a,d.speed,dt);else moveDir(e,toP+Math.PI/2*e.strafe,d.speed*.4,dt)}
    else if(newEnemyAI(e,d,dt,dist,toP)){}
    else if(e.type==='mimic'){const a=chaseAngle(e,toP,dist);e.face=turnToward(e.face,dist>1.8?a:toP,7*dt);
@@ -6488,12 +6491,12 @@ function updateEnemy(e,dt){
      const minions=enemies.filter(o=>o.summoned&&o.st!=='dead').length;
      if(G.phase2&&(!e.sumT||G.time-e.sumT>15)&&minions<3){e.sumT=G.time;bossSummon(e);e.cd=1.2}
      else if(G.phase2&&Math.random()<.22)startAtk(e,{kind:'circle',pillar:3,tx:P.pos.x,tz:P.pos.z,wind:.75,r:1.7,dmg:22,parry:false,rec:.8});
-     else if(G.phase2&&dist>5&&e.los&&Math.random()<.35)startAtk(e,{kind:'circle',leap:true,tx:P.pos.x,tz:P.pos.z,wind:1.0,r:3.4,dmg:28,parry:false,rec:1.1});
+     else if(G.phase2&&dist>5&&e.los&&Math.random()<.35)startAtk(e,{kind:'circle',leap:true,tx:P.pos.x,tz:P.pos.z,wind:1.0,r:3.4,dmg:28,parry:'heavy',rec:1.1});
      else if(dist>5&&dist<13&&e.los&&Math.random()<.35)startAtk(e,{kind:'spears',wind:G.phase3?.55:.7,dmg:16,parry:true,rec:.9});
      else
      if(dist>7.5&&e.los&&Math.random()<.6)startAtk(e,{kind:'charge',wind:ph?.65:.85,parry:true,rec:1});
      else if(dist<3.4){if(Math.random()<.55)startAtk(e,{kind:'circle',wind:ph?.42:.55,off:1.9,r:2,dmg:20,parry:true,rec:.9,next:{kind:'circle',wind:ph?.36:.48,off:1.9,r:2.1,dmg:22,parry:true,rec:1}});
-      else startAtk(e,{kind:'circle',wind:ph?.9:1.15,off:0,r:4.6,dmg:30,parry:false,rec:1.2})}
+      else startAtk(e,{kind:'circle',wind:ph?.9:1.15,off:0,r:4.6,dmg:30,parry:'heavy',rec:1.2})}
      else moveDir(e,chaseAngle(e,toP,dist),sp,dt)}
     else if(dist>3)moveDir(e,chaseAngle(e,toP,dist),sp,dt)}
    else{const a=chaseAngle(e,toP,dist);e.face=turnToward(e.face,dist>d.range?a:toP,((e.type==='knight'||e.type==='shield')&&!e.noShield||e.type==='treant'?3:6)*dt);
@@ -6502,7 +6505,7 @@ function updateEnemy(e,dt){
    break;
   case 'wind':{const a=e.atk;if(a.sty==='jump'){const k=e.t/a.wind,h0=a.hopAt||.55;e.hop=k>h0?Math.sin(Math.min(1,(k-h0)/(.95-h0))*Math.PI/2)*1.8*(e.sc||1):0}if(e.t<a.wind*.6)e.face=turnToward(e.face,toP,(e.type==='boss'?4:5)*dt);lean=-.3*clamp(e.t/a.wind,0,1);updateTele(e);if(e.t>=a.wind)execAtk(e);break}
   case 'dash':{const da=e.atk||{},ds=da.spd||19,bx=e.pos.x,bz=e.pos.z;moveDir(e,e.face,ds,dt);lean=.35;resolve(e.pos,e.rad);const blocked=Math.hypot(e.pos.x-bx,e.pos.z-bz)<ds*dt*.3;if(e.type==='beast'&&Math.random()<dt*30)burst(e.pos.clone().setY(.5),0xff7a2a,1,1,1,.5);
-   if(!e.dashHit&&dist<1.3+.4*fsc()){e.dashHit=true;hurtPlayer(da.dmg||24,e,da.parry!==false);if(e.st==='stagger')break}
+   if(!e.dashHit&&dist<1.3+.4*fsc()){e.dashHit=true;hurtPlayer(da.dmg||24,e,da.parry===false?false:(da.parry||true));if(e.st==='stagger')break}
    if(e.t>=(da.dur||.55)||blocked){G.shake=.2;endAtk(e,1)}break}
   case 'rec':lean=e.t<.15?.3:0;if(e.t>=e.recDur)e.st='chase';break;
  }
