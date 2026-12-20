@@ -2617,7 +2617,7 @@ const SWG=.24,swg=a=>a.sty==='side'?.1:SWG;/* 斧槍は重いので、当たり�
 const HSTRIKE={slam:[3.18,3.4,.5],sweep:[1.91,.03,-.05],thrust:[.58,-1.41,-1.5]},HSPIN=[2.7,-4.28,3.17];
 const preSwing=(e,a)=>a.kind==='circle'&&!!HSTRIKE[a.stc]&&(e.type==='boss'||(e.zb&&(e.type==='knight'||(e.type==='exec'&&a.stc==='slam'))));
 /* 当たり範囲＝武器が実際に通る場所（[前への距離, 半径, 測ったときの大きさ]）。見た目から測った値 */
-const REACH={boss:{over:[5.2,1.35,1],thrust:[4.4,1.6,1],side:[0,5.3,1],spin:[0,5.4,1]},knight:{over:[3.7,1.25,1.75],thrust:[3,1.35,1.75],side:[0,4,1.75],spin:[0,3.1,1.75]},exec:{over:[1.5,1.3,1.55],spin:[0,2.8,1.55]},exorcist:{over:[1.7,1,1.7],side:[0,2.6,1.7],thrust:[1.9,1,1.7]}};
+const REACH={boss:{over:[5.2,1.35,1],thrust:[4.4,1.6,1],side:[0,5.3,1],spin:[0,5.4,1]},knight:{over:[3.7,1.25,1.75],thrust:[3,1.35,1.75],side:[0,4,1.75],spin:[0,3.1,1.75]},exec:{over:[1.5,1.3,1.55],spin:[0,2.8,1.55]},exorcist:{over:[1.3,.9,1.7],side:[0,2.4,1.7],thrust:[1.5,.9,1.7]}};
 const bstSet=e=>e.type==='boss'?HSTANCE:e.zb?(e.type==='exec'?XSTANCE:e.type==='exorcist'?ESTANCE:BSTANCE):BSTANCE;
 /* どの技にどの構えを使うか */
 function bossStc(e,a){const t=e.type;
@@ -2815,7 +2815,7 @@ function whOpen(e,a){if(!whKind(e,a))return;a.wh=true;const pre=preSwing(e,a)?sw
 function whSeg(e,r,A,B){if(e.type==='boss'&&r.halb){r.handR.getWorldPosition(A);r.wtip.getWorldPosition(B);return .3}
  if(e.type==='knight'&&r.zwei){r.handR.getWorldPosition(A);r.wtip.getWorldPosition(B);return .2}
  if(e.type==='exec'&&r.coffin){r.wtip.getWorldPosition(B);r.wbase.getWorldPosition(A);A.multiplyScalar(2).sub(B);return .32*(e.sc||1)/1.55}
- if(e.type==='exorcist'&&r.lbTip){r.lbBase.getWorldPosition(A);r.lbTip.getWorldPosition(B);return .14}
+ if(e.type==='exorcist'&&r.bkB){r.bkA.getWorldPosition(A);r.bkB.getWorldPosition(B);return .24}
  return 0}
 /* 2本の線分のいちばん近い距離 */
 function segDist(p1,q1,p2,q2){const d1x=q1.x-p1.x,d1y=q1.y-p1.y,d1z=q1.z-p1.z,d2x=q2.x-p2.x,d2y=q2.y-p2.y,d2z=q2.z-p2.z,rx=p1.x-p2.x,ry=p1.y-p2.y,rz=p1.z-p2.z;
@@ -2824,11 +2824,7 @@ function segDist(p1,q1,p2,q2){const d1x=q1.x-p1.x,d1y=q1.y-p1.y,d1z=q1.z-p1.z,d2
  const x=rx+d1x*s-d2x*t,y=ry+d1y*s-d2y*t,z=rz+d1z*s-d2z*t;return Math.sqrt(x*x+y*y+z*z)}
 const _wA=new THREE.Vector3(),_wB=new THREE.Vector3(),_wP=new THREE.Vector3(),_wQ=new THREE.Vector3(),_wC=new THREE.Vector3(),_wD=new THREE.Vector3();
 function whTick(e,r,dt){
- /* 審問官の光の刃：振る少し前に伸び、振り終わると消える */
- if(r.lblade){const a=e.atk,on=a&&a.wh&&((e.st==='wind'&&e.t>a.wind-.18)||(e.st==='rec'&&e.t<.45));r.lblade.scale.y=clamp(r.lblade.scale.y+(on?dt*9:-dt*6),.01,1);r.lblade.visible=r.lblade.scale.y>.02;if(on&&!r.lbOn)tone(1800,.25,'sine',.04,2600);r.lbOn=on;
-  /* 振り下ろしは左手からでも正面の中心へ斬り下ろす（刃を正面の床の一点へ向ける） */
-  const bl=r.lblade;if(on&&a.sty==='over'&&e.st==='rec'){const k=clamp(e.t/.1,0,1);e.g.updateMatrixWorld(true);bl.getWorldPosition(_wA);_wB.set(e.pos.x+Math.sin(e.face)*2.3*(e.sc||1)/1.7,.35,e.pos.z+Math.cos(e.face)*2.3*(e.sc||1)/1.7).sub(_wA).normalize();
-   _aq.setFromUnitVectors(_wC.set(0,-1,0),_wB);bl.parent.getWorldQuaternion(_aq2);_aq.premultiply(_aq2.invert());bl.quaternion.slerp(_aq,k*k)}else if(!on)bl.quaternion.identity()}
+
  e.clk=(e.clk||0)+dt;if(!e.whs||!e.whs.length)return;const T=e.clk;e.whs=e.whs.filter(w=>T<=w.t1&&!w.done);if(!e.whs.length)return;
  if(e.st==='dead'||e.st==='stagger'||e.st==='down'||e.broken){e.whs.length=0;return}
  e.g.updateMatrixWorld(true);const rad=whSeg(e,r,_wA,_wB);if(!rad)return;
@@ -4462,10 +4458,8 @@ function bossWeaponSwap(e,B){const r=e.rig;
  else if(B.type==='exorcist'){/* 審問官：錫杖の代わりに、鎖で手首につないだ罪状の書を左手に持つ */
   r.handL.traverse(o=>{if(o.isMesh&&o.parent!==r.handL)o.visible=false});
   const h=grp(r.handL,0,-.12,.02),w=makeBossWeapon('book');w.scale.setScalar(.85);w.rotation.set(0,Math.PI/2,0);w.position.set(0,-.12,0);h.add(w);r.book=w;
-  /* 振る瞬間だけ、書のページから光の刃が伸びる（武器なので弾ける） */
-  const L=1.5/(e.sc||1),bl=grp(r.handL,0,-.34,.02),bm=new THREE.Mesh(new THREE.BoxGeometry(.035,1,.16),new THREE.MeshBasicMaterial({color:0xcff2ff,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false}));bm.geometry.translate(0,-.5,0);bm.scale.set(1,L,1);bl.add(bm);
-  const bg=new THREE.Mesh(new THREE.BoxGeometry(.12,1,.32),new THREE.MeshBasicMaterial({color:0x6fc8ff,transparent:true,opacity:.25,blending:THREE.AdditiveBlending,depthWrite:false}));bg.geometry.translate(0,-.5,0);bg.scale.set(1,L,1);bl.add(bg);
-  bl.visible=false;bl.scale.y=.01;r.lblade=bl;r.lbBase=grp(bl,0,0,0);r.lbTip=grp(bl,0,-L,0)}
+  /* 近接は書の角で殴る：当たり判定は手元から書の先の角まで */
+  r.bkA=grp(r.handL,0,-.1,.02);r.bkB=grp(r.handL,0,-.5,.02)}
  else if(B.type==='knight'){/* 灰被りの騎士：盾を捨て、煤けたツヴァイヘンダーを両手で握る */
   r.handR.traverse(o=>{if(o.isMesh&&o.parent!==r.handR)o.visible=false});r.handL.traverse(o=>{if(o.isMesh&&o.parent!==r.handL)o.visible=false});
   const h=grp(r.handR,0,-.06,0),w=makeBossWeapon('zwei'),s=.8;w.scale.setScalar(s);w.rotation.x=Math.PI;w.position.y=-.15*s;h.add(w);r.zwei=w;r.grip=grp(h,0,.27*s,0);r.wtip=grp(h,0,-1.85*s,0);r.wbase=grp(h,0,-.95*s,0)}}
