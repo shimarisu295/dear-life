@@ -2617,7 +2617,7 @@ const SWG=.24,swg=a=>a.sty==='side'?.1:SWG;/* 斧槍は重いので、当たり�
 const HSTRIKE={slam:[3.18,3.4,.5],sweep:[1.91,.03,-.05],thrust:[.58,-1.41,-1.5]},HSPIN=[2.7,-4.28,3.17];
 const preSwing=(e,a)=>a.kind==='circle'&&!!HSTRIKE[a.stc]&&(e.type==='boss'||(e.zb&&(e.type==='knight'||(e.type==='exec'&&a.stc==='slam'))));
 /* 当たり範囲＝武器が実際に通る場所（[前への距離, 半径, 測ったときの大きさ]）。見た目から測った値 */
-const REACH={boss:{over:[5.2,1.35,1],thrust:[4.4,1.6,1],side:[0,5.6,1],spin:[0,5.4,1]},knight:{over:[3.7,1.25,1.75],thrust:[3,1.35,1.75],side:[0,4,1.75],spin:[0,3.1,1.75]},exec:{over:[1.5,1.3,1.55],spin:[0,2.8,1.55]}};
+const REACH={boss:{over:[5.2,1.35,1],thrust:[4.4,1.6,1],side:[0,5.3,1],spin:[0,5.4,1]},knight:{over:[3.7,1.25,1.75],thrust:[3,1.35,1.75],side:[0,4,1.75],spin:[0,3.1,1.75]},exec:{over:[1.5,1.3,1.55],spin:[0,2.8,1.55]},exorcist:{over:[1.7,1,1.7],side:[0,2.6,1.7],thrust:[1.9,1,1.7]}};
 const bstSet=e=>e.type==='boss'?HSTANCE:e.zb?(e.type==='exec'?XSTANCE:e.type==='exorcist'?ESTANCE:BSTANCE):BSTANCE;
 /* どの技にどの構えを使うか */
 function bossStc(e,a){const t=e.type;
@@ -2780,7 +2780,7 @@ function enemyPose(e,dt,speed){
  if(e.bm&&e.st!=='dead'){const tau=G.time-e.bm.t0;if(tau<e.bm.dur&&e.st!=='stagger')bossActPose(e,p,tau);else if(tau>=e.bm.dur)e.bm=null}
  const jc=JC[e.type]||JC[t]||JC._;jointChar(e,p,jc);
  applyPose(r,p,e.hr||(e.st==='stagger'&&e.parried&&e.t<.12)?1-Math.pow(2e-6,dt):1-Math.pow(jc.k||.0005,dt),jc.lag);
- aimHalb(e,r);aimCoffin(e,r,dt);
+ aimHalb(e,r);aimCoffin(e,r,dt);whTick(e,r,dt);
  if(r.grip){e.ikW=clamp((e.ikW||0)+(two?dt*10:-dt*6),0,1);gripIK(r,r.grip,e.ikW*e.ikW*(3-2*e.ikW),[.8,-.4,.3])}
  enemyTrail(e,dt);
 }
@@ -2806,6 +2806,39 @@ function aimCoffin(e,r,dt){const h=r.coffin&&r.coffin.parent;if(!h)return;const 
  _am.makeBasis(_ax,_ay,_az);_aq.setFromRotationMatrix(_am);h.parent.updateWorldMatrix(true,false);h.parent.getWorldQuaternion(_aq2);_aq.premultiply(_aq2.invert());h.quaternion.identity().slerp(_aq,wt);
  r.coffin.position.y=r.coffinY0;h.updateWorldMatrix(true,true);const yb=r.wtip.getWorldPosition(_av).y,lc=2*_av.distanceTo(r.wbase.getWorldPosition(_az)),sc=h.getWorldScale(_ax).y;
  r.coffin.position.y=r.coffinY0-clamp((yb+COF_SINK*lc)/(Math.cos(COF_TILT)*sc),-.4,.7)*wt}
+
+/* 主の武器の当たり判定：振っている間、毎フレーム「武器の線」と主人公の体が重なったかを調べる。
+   前のフレームの武器の位置との間も細かく調べて、速い振りでもすり抜けないようにする。魔法（柱・儀式）と跳びかかりは床の範囲のまま */
+const whKind=(e,a)=>(e.type==='boss'||e.zb)&&a.kind==='circle'&&!a.pillar&&!a.rite&&!a.leap&&(e.type==='boss'||e.type==='knight'||e.type==='exec'||e.type==='exorcist');
+function whOpen(e,a){if(!whKind(e,a))return;a.wh=true;const pre=preSwing(e,a)?swg(a):.06,end=a.sty==='spin'?SPIN_T+.08:e.type==='exorcist'?.45:.4;
+ const T0=e.clk||0;(e.whs||(e.whs=[])).push({a,t0:T0+a.wind-pre,t1:T0+a.wind+end,done:false,p:null})}
+function whSeg(e,r,A,B){if(e.type==='boss'&&r.halb){r.handR.getWorldPosition(A);r.wtip.getWorldPosition(B);return .3}
+ if(e.type==='knight'&&r.zwei){r.handR.getWorldPosition(A);r.wtip.getWorldPosition(B);return .2}
+ if(e.type==='exec'&&r.coffin){r.wtip.getWorldPosition(B);r.wbase.getWorldPosition(A);A.multiplyScalar(2).sub(B);return .32*(e.sc||1)/1.55}
+ if(e.type==='exorcist'&&r.lbTip){r.lbBase.getWorldPosition(A);r.lbTip.getWorldPosition(B);return .14}
+ return 0}
+/* 2本の線分のいちばん近い距離 */
+function segDist(p1,q1,p2,q2){const d1x=q1.x-p1.x,d1y=q1.y-p1.y,d1z=q1.z-p1.z,d2x=q2.x-p2.x,d2y=q2.y-p2.y,d2z=q2.z-p2.z,rx=p1.x-p2.x,ry=p1.y-p2.y,rz=p1.z-p2.z;
+ const a=d1x*d1x+d1y*d1y+d1z*d1z,e=d2x*d2x+d2y*d2y+d2z*d2z,f=d2x*rx+d2y*ry+d2z*rz;let s=0,t=0;
+ if(a<1e-6){s=0;t=clamp(f/e,0,1)}else{const c=d1x*rx+d1y*ry+d1z*rz;if(e<1e-6){t=0;s=clamp(-c/a,0,1)}else{const b=d1x*d2x+d1y*d2y+d1z*d2z,den=a*e-b*b;s=den>1e-6?clamp((b*f-c*e)/den,0,1):0;t=(b*s+f)/e;if(t<0){t=0;s=clamp(-c/a,0,1)}else if(t>1){t=1;s=clamp((b-c)/a,0,1)}}}
+ const x=rx+d1x*s-d2x*t,y=ry+d1y*s-d2y*t,z=rz+d1z*s-d2z*t;return Math.sqrt(x*x+y*y+z*z)}
+const _wA=new THREE.Vector3(),_wB=new THREE.Vector3(),_wP=new THREE.Vector3(),_wQ=new THREE.Vector3(),_wC=new THREE.Vector3(),_wD=new THREE.Vector3();
+function whTick(e,r,dt){
+ /* 審問官の光の刃：振る少し前に伸び、振り終わると消える */
+ if(r.lblade){const a=e.atk,on=a&&a.wh&&((e.st==='wind'&&e.t>a.wind-.18)||(e.st==='rec'&&e.t<.45));r.lblade.scale.y=clamp(r.lblade.scale.y+(on?dt*9:-dt*6),.01,1);r.lblade.visible=r.lblade.scale.y>.02;if(on&&!r.lbOn)tone(1800,.25,'sine',.04,2600);r.lbOn=on;
+  /* 振り下ろしは左手からでも正面の中心へ斬り下ろす（刃を正面の床の一点へ向ける） */
+  const bl=r.lblade;if(on&&a.sty==='over'&&e.st==='rec'){const k=clamp(e.t/.1,0,1);e.g.updateMatrixWorld(true);bl.getWorldPosition(_wA);_wB.set(e.pos.x+Math.sin(e.face)*2.3*(e.sc||1)/1.7,.35,e.pos.z+Math.cos(e.face)*2.3*(e.sc||1)/1.7).sub(_wA).normalize();
+   _aq.setFromUnitVectors(_wC.set(0,-1,0),_wB);bl.parent.getWorldQuaternion(_aq2);_aq.premultiply(_aq2.invert());bl.quaternion.slerp(_aq,k*k)}else if(!on)bl.quaternion.identity()}
+ e.clk=(e.clk||0)+dt;if(!e.whs||!e.whs.length)return;const T=e.clk;e.whs=e.whs.filter(w=>T<=w.t1&&!w.done);if(!e.whs.length)return;
+ if(e.st==='dead'||e.st==='stagger'||e.st==='down'||e.broken){e.whs.length=0;return}
+ e.g.updateMatrixWorld(true);const rad=whSeg(e,r,_wA,_wB);if(!rad)return;
+ const pr=.32*fsc(),py0=P.pos.y+.02,py1=P.pos.y+1.55;_wC.set(P.pos.x,py0,P.pos.z);_wD.set(P.pos.x,py1,P.pos.z);
+ for(const w of e.whs){if(T<w.t0){w.p=null;continue}
+  let hit=false;const N=w.p?4:1;for(let i=1;i<=N&&!hit;i++){const k=i/N;
+   if(w.p){_wP.lerpVectors(w.p[0],_wA,k);_wQ.lerpVectors(w.p[1],_wB,k)}else{_wP.copy(_wA);_wQ.copy(_wB)}
+   if(segDist(_wP,_wQ,_wC,_wD)<rad+pr)hit=true}
+  w.p=[_wA.clone(),_wB.clone()];
+  if(hit){w.done=true;const a=w.a,hr=hurtPlayer(a.dmg,e,a.parry===false?false:(a.parry||true));if(hr==='hit'){const q=_wQ.clone();burst(q,0xd8cfb4,8,3,2,.35)}if(e.st==='stagger'){e.whs.length=0;return}}}}
 
 /* ---------- 迷宮を組み立てる ---------- */
 const circGeo=new THREE.CircleGeometry(1,28);circGeo.rotateX(-Math.PI/2);
@@ -4428,7 +4461,11 @@ function bossWeaponSwap(e,B){const r=e.rig;
   const h=grp(r.foreR,0,0,0),w=makeBossWeapon('coffin'),s=.55;w.scale.setScalar(s);w.position.y=-1.28*s;h.add(w);r.coffin=w;r.coffinY0=w.position.y;r.coffinLid=w.children[1];r.wtip=grp(h,0,-(1.28+.6)*s,0);r.wbase=grp(h,0,-1.28*s,0)}
  else if(B.type==='exorcist'){/* 審問官：錫杖の代わりに、鎖で手首につないだ罪状の書を左手に持つ */
   r.handL.traverse(o=>{if(o.isMesh&&o.parent!==r.handL)o.visible=false});
-  const h=grp(r.handL,0,-.12,.02),w=makeBossWeapon('book');w.scale.setScalar(.85);w.rotation.set(0,Math.PI/2,0);w.position.set(0,-.12,0);h.add(w);r.book=w}
+  const h=grp(r.handL,0,-.12,.02),w=makeBossWeapon('book');w.scale.setScalar(.85);w.rotation.set(0,Math.PI/2,0);w.position.set(0,-.12,0);h.add(w);r.book=w;
+  /* 振る瞬間だけ、書のページから光の刃が伸びる（武器なので弾ける） */
+  const L=1.5/(e.sc||1),bl=grp(r.handL,0,-.34,.02),bm=new THREE.Mesh(new THREE.BoxGeometry(.035,1,.16),new THREE.MeshBasicMaterial({color:0xcff2ff,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false}));bm.geometry.translate(0,-.5,0);bm.scale.set(1,L,1);bl.add(bm);
+  const bg=new THREE.Mesh(new THREE.BoxGeometry(.12,1,.32),new THREE.MeshBasicMaterial({color:0x6fc8ff,transparent:true,opacity:.25,blending:THREE.AdditiveBlending,depthWrite:false}));bg.geometry.translate(0,-.5,0);bg.scale.set(1,L,1);bl.add(bg);
+  bl.visible=false;bl.scale.y=.01;r.lblade=bl;r.lbBase=grp(bl,0,0,0);r.lbTip=grp(bl,0,-L,0)}
  else if(B.type==='knight'){/* 灰被りの騎士：盾を捨て、煤けたツヴァイヘンダーを両手で握る */
   r.handR.traverse(o=>{if(o.isMesh&&o.parent!==r.handR)o.visible=false});r.handL.traverse(o=>{if(o.isMesh&&o.parent!==r.handL)o.visible=false});
   const h=grp(r.handR,0,-.06,0),w=makeBossWeapon('zwei'),s=.8;w.scale.setScalar(s);w.rotation.x=Math.PI;w.position.y=-.15*s;h.add(w);r.zwei=w;r.grip=grp(h,0,.27*s,0);r.wtip=grp(h,0,-1.85*s,0);r.wbase=grp(h,0,-.95*s,0)}}
@@ -6330,7 +6367,7 @@ function startAtk(e,a){if(!a._s&&(e.dmgMul||e.sc)){a={...a,_s:1};if(a.dmg)a.dmg=
  {const R=(e.type==='boss'||e.zb)&&a.kind==='circle'&&a.tx===undefined&&!a.leap&&!a.pillar&&REACH[e.type]&&REACH[e.type][a.sty];if(R){const k=(e.sc||1)/R[2];a={...a,off:R[0]*k,r:R[1]*k}}}
  if((e.type==='boss'||e.zb)&&!a._n){a={...a,_n:1};const stc=bossStc(e,a);
   if(stc){a.stc=stc;a.hold=BST_HD[stc]+(preSwing(e,{kind:a.kind,stc})?swg(a):0);a.wind=BST_RD[stc]+a.hold;if(a.sty==='jump')a.hopAt=BST_RD[stc]/a.wind;if(a.next)a.next={...a.next,_n:1}}}
- e.atk=a;e.st='wind';e.t=0;{/* 予兆の閃き：弾ける攻撃は金、弾けない攻撃は赤 */const a0=a,tip=e.rig&&(e.rig.wtip||e.rig.handR);if(tip&&a.wind>.35)later(Math.max(.05,a.wind-.34),()=>{if(e.st!=='wind'||e.atk!==a0)return;const q=new V();tip.getWorldPosition(q);impactFx(q,a0.parry===false?0xff5a3a:0xffe6a8,.5*Math.min(1.6,e.sc||1));tone(a0.parry===false?520:1500,.12,'sine',.025,a0.parry===false?380:1900)})}e.tele.tm.color.setHex(a.parry===false?0xc77825:0xb0402e);if(Math.hypot(e.pos.x-P.pos.x,e.pos.z-P.pos.z)<13){(a.parry===false?SFX.teleO:SFX.teleR)();if(isBig(a,e)){const c=a.parry===false?0xff8a2a:0xff3a2a;burst(e.pos.clone().setY(2.3*(e.sc||1)+(e.type==='exec'?.6:0)),c,10,1.2,2.5,.45);tone(a.parry===false?320:700,.35,'sawtooth',.035,a.parry===false?520:1200)}}}
+ e.atk=a;e.st='wind';e.t=0;whOpen(e,a);{/* 予兆の閃き：弾ける攻撃は金、弾けない攻撃は赤 */const a0=a,tip=e.rig&&(e.rig.wtip||e.rig.handR);if(tip&&a.wind>.35)later(Math.max(.05,a.wind-.34),()=>{if(e.st!=='wind'||e.atk!==a0)return;const q=new V();tip.getWorldPosition(q);impactFx(q,a0.parry===false?0xff5a3a:0xffe6a8,.5*Math.min(1.6,e.sc||1));tone(a0.parry===false?520:1500,.12,'sine',.025,a0.parry===false?380:1900)})}e.tele.tm.color.setHex(a.parry===false?0xc77825:0xb0402e);if(Math.hypot(e.pos.x-P.pos.x,e.pos.z-P.pos.z)<13){(a.parry===false?SFX.teleO:SFX.teleR)();if(isBig(a,e)){const c=a.parry===false?0xff8a2a:0xff3a2a;burst(e.pos.clone().setY(2.3*(e.sc||1)+(e.type==='exec'?.6:0)),c,10,1.2,2.5,.45);tone(a.parry===false?320:700,.35,'sawtooth',.035,a.parry===false?520:1200)}}}
 function teleCenter(e,a){if(a.tx!==undefined)return new V(a.tx,0,a.tz);return new V(e.pos.x+Math.sin(e.face)*a.off,0,e.pos.z+Math.cos(e.face)*a.off)}
 function updateTele(e){const a=e.atk,k=clamp(e.t/a.wind,0,1),tm=e.tele.tm;tm.opacity=(.12+.5*k);
  if(a.kind==='circle'){const c=teleCenter(e,a),m=e.tele.circ;m.visible=true;m.position.set(c.x,.07,c.z);m.scale.setScalar(a.r*(.4+.6*k))}
@@ -6372,8 +6409,8 @@ function execAtk(e){
   if(a.rite)burst(c.clone().setY(1.2),0xffe9a8,26,3,4,.8);
   if(a.leap){burst(e.pos.clone().setY(1),0xc9a54a,20,4,4,.6);e.pos.set(c.x,0,c.z);resolve(e.pos,e.rad);burst(c.clone().setY(.4),0xc9a54a,30,8,3,.7)}
   if(a.pillar){const pl=new THREE.Mesh(pillarGeo,new THREE.MeshBasicMaterial({color:0xffe9a8,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false,side:DS}));pl.position.set(c.x,0,c.z);pl.scale.set(a.r*.95,1.6,a.r*.95);level.add(pl);G.fx.push({m:pl,t:.6});tone(900,.5,'sine',.06,300)}
-  if(a.sty==='spin'){/* 剣が実際に通る、回転の真ん中で当たる */if(e.zb&&e.type==='exec')later(SPIN_T,()=>coffinSpill(e,c));later(SPIN_T*.5,()=>{if(e.st==='dead'||e.st==='stagger')return;if(Math.hypot(P.pos.x-c.x,P.pos.z-c.z)<=a.r+.35*fsc())hurtPlayer(a.dmg,e,a.parry===false?false:(a.parry||true))})}
-  else if(Math.hypot(P.pos.x-c.x,P.pos.z-c.z)<=a.r+.35*fsc()){const hr=hurtPlayer(a.dmg,e,a.parry===false?false:(a.parry||true));if(a.rite&&hr!=='miss'&&hr!=='none')exorcise(30);if(e.st==='stagger')return}
+  if(a.sty==='spin'){/* 剣が実際に通る、回転の真ん中で当たる */if(e.zb&&e.type==='exec')later(SPIN_T,()=>coffinSpill(e,c));later(SPIN_T*.5,()=>{if(e.st==='dead'||e.st==='stagger'||a.wh)return;if(Math.hypot(P.pos.x-c.x,P.pos.z-c.z)<=a.r+.35*fsc())hurtPlayer(a.dmg,e,a.parry===false?false:(a.parry||true))})}
+  else if(!a.wh&&Math.hypot(P.pos.x-c.x,P.pos.z-c.z)<=a.r+.35*fsc()){const hr=hurtPlayer(a.dmg,e,a.parry===false?false:(a.parry||true));if(a.rite&&hr!=='miss'&&hr!=='none')exorcise(30);if(e.st==='stagger')return}
   if(a.coffin){coffinLand(e,c);endAtk(e,Math.max(a.rec,1.6));e.stuckT=G.time;return}
   if(a.next){startAtk(e,a.next);return}
   if(a.pillar>1){startAtk(e,{...a,pillar:a.pillar-1,tx:P.pos.x,tz:P.pos.z,wind:.55,_s:1});return}
