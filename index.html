@@ -2613,11 +2613,11 @@ const XSTANCE={slam:BSTANCE.slam,spin:BSTANCE.spin,
 const ESTANCE={throwR:{clavR:[0,-.4,-.2],armR:[-2.5,-.5,-.4],foreR:[-1.3,0,0],handR:[.4,0,0],clavL:[0,.2,0],armL:[-1.1,.35,.3],foreL:[-.5,0,0],chest:[-.1,-.55,0],spine:[0,-.45,0],head:[0,.6,0],thighL:[-.6,0,.1],thighR:[.3,0,-.1],shinL:[.5,0,0],shinR:[.4,0,0],crouch:.1},
  riteB:{clavL:[0,-.2,.35],armL:[-2.95,0,.2],foreL:[-.15,0,0],handL:[.3,0,0],clavR:[0,.2,0],armR:[-1.5,0,-.15],foreR:[-.1,0,0],chest:[-.3,0,0],spine:[-.25,0,0],head:[-.55,0,0],crouch:0}};
 /* 斧槍の振り抜き：手首の向き（当たる瞬間に、穂先・斧刃が床の当たり範囲を通る向き） */
-const SWG=.24,swg=a=>a.sty==='side'?.1:a.coffin?.4:SWG;/* 斧槍は重いので、当たりの少し前から振り始める（当たる瞬間に刃が届いているように） */
+const SWG=.24,swg=a=>a.sty==='side'?.1:a.coffin?.5:SWG;/* 斧槍は重いので、当たりの少し前から振り始める（当たる瞬間に刃が届いているように） */
 const HSTRIKE={slam:[3.18,3.4,.5],sweep:[1.91,.03,-.05],thrust:[.58,-1.41,-1.5]},HSPIN=[2.7,-4.28,3.17];
 const preSwing=(e,a)=>a.kind==='circle'&&!!HSTRIKE[a.stc]&&(e.type==='boss'||(e.zb&&(e.type==='knight'||(e.type==='exec'&&a.stc==='slam'))));
 /* 当たり範囲＝武器が実際に通る場所（[前への距離, 半径, 測ったときの大きさ]）。見た目から測った値 */
-const REACH={boss:{over:[5.2,1.35,1],thrust:[4.4,1.6,1],side:[0,5.3,1],spin:[0,5.4,1]},knight:{over:[3.7,1.25,1.75],thrust:[3,1.35,1.75],side:[0,4,1.75],spin:[0,3.1,1.75]},exec:{over:[2.3,1.3,1.55],spin:[0,3.2,1.55]},exorcist:{over:[1.3,.9,1.7],side:[0,2.4,1.7],thrust:[1.5,.9,1.7]}};
+const REACH={boss:{over:[5.2,1.35,1],thrust:[4.4,1.6,1],side:[0,5.3,1],spin:[0,5.4,1]},knight:{over:[3.7,1.25,1.75],thrust:[3,1.35,1.75],side:[0,4,1.75],spin:[0,3.1,1.75]},exec:{over:[2.4,1.5,1.55],spin:[0,3.2,1.55]},exorcist:{over:[1.3,.9,1.7],side:[0,2.4,1.7],thrust:[1.5,.9,1.7]}};
 const bstSet=e=>e.type==='boss'?HSTANCE:e.zb?(e.type==='exec'?XSTANCE:e.type==='exorcist'?ESTANCE:BSTANCE):BSTANCE;
 /* どの技にどの構えを使うか */
 function bossStc(e,a){const t=e.type;
@@ -2728,7 +2728,8 @@ function enemyPose(e,dt,speed){
    if((t==='boss'||e.zb)&&a&&a.stc&&!(a.sty==='jump'&&e.t/a.wind>=(a.hopAt||.55))){/* 構えに入り（読む時間）、構えたまま止まる（溜め） */const id=a.stc==='dual'&&e.type!=='boss'?(a.sty==='side'?'sweep':a.sty==='over'?'slam':'thrust'):a.stc,S=bstSet(e)[id]||BSTANCE[id]||BSTANCE.slam,q=clamp(e.t/Math.max(.05,a.wind-(a.hold||0)),0,1),w=q*q*(3-2*q);
     for(const n in S){if(n==='crouch')continue;const b=p[n]||[0,0,0],v=S[n];p[n]=[b[0]+(v[0]-b[0])*w,b[1]+(v[1]-b[1])*w,b[2]+(v[2]-b[2])*w]}
     if(a.stc==='dual'){/* 2連撃：左手を前へ突き出す */p.clavL=[0,.3*w,0];p.armL=[-1.55*w,.15*w,0];p.foreL=[-.05,0,0];p.handL=[0,0,0]}e._cr=(S.crouch||0)*w*(e.sc||1);
-    if(preSwing(e,a)&&e.t>a.wind-swg(a)){enemyStance(p,a.stc,1,.001,t);if(t==='boss')p.handR=HSTRIKE[a.stc];e._cr=0}}
+    if(preSwing(e,a)&&e.t>a.wind-swg(a)){enemyStance(p,a.stc,1,.001,t);if(t==='boss')p.handR=HSTRIKE[a.stc];e._cr=0}
+    if(t==='exec'&&e.zb&&a.coffin){if(e.t<=a.wind-swg(a)){const w=clamp(e.t/.4,0,1);p.armR=[.8*w,0,-.25];p.foreR=[-.15,0,0];p.clavR=[0,-.2*w,0];p.spine=[.22*w,-.15*w,0];p.chest=[.08*w,-.1*w,0]}else if(e.cf&&e.cf.armTh!=null){const ph=e.cf.armTh-.5;p.armR=[-(ph+Math.PI/2),0,-.12];p.foreR=[0,0,0];p.clavR=[0,.25,0]}}}
    else if(a&&a.sty){const S=a.sty;
     if(S==='side'||S==='over'||S==='thrust')enemyStance(p,S==='side'?'sweep':S==='over'?'slam':'thrust',k,0,t);
     else if(S==='spin'){p.armR=[-1.4*k,1.5*k,-.4];p.foreR=[-.3,0,0];p.armL=[-.7*k,.2,1*k];p.spine=[.35*k,1.3*k,0];p.thighL=p.thighR=[-.7*k,0,0];p.shinL=p.shinR=[1*k,0,0]}
@@ -2812,15 +2813,16 @@ function aimCoffin(e,r,dt){const w=r.coffin;if(!w||!e.cf||!r.cuff)return;const c
  if(!cf.p)cf.p=idle.clone();const p=cf.p,u=cf.u;let T=idle,U=null,k=4.5,lie=true,fix=false;
  const stuck=e.st==='rec'&&e.stuckT&&G.time-e.stuckT<1.5;
  if(stuck){T=cofStuckPose(e,_cT,_cU);U=_cU;fix=true;lie=false}
+ else if(a&&e.st==='wind'&&a.coffin&&e.t<=a.wind-swg(a)){/* 構え：鎖を引いて、棺を床の上で足元の後ろへ引き寄せる */T=_cT.set(e.pos.x-fx*.75*K+rx*.3*K,floorY,e.pos.z-fz*.75*K+rz*.3*K);k=5}
  else if(a&&e.st==='wind'&&a.coffin&&e.t>a.wind-swg(a)){/* 後ろの床から頭上を通る縦の大きな弧で、前の床へ一気に落とす */
-  const g=swg(a),q=clamp((e.t-(a.wind-g))/g,0,1),qq=q*q*(1.6-.6*q);
+  const g=swg(a),q=clamp((e.t-(a.wind-g))/g,0,1),qq=Math.pow(q,2.1);
   if(!cf.arc){const d=_cS.subVectors(p,A),fw=d.x*fx+d.z*fz;cf.arc={th0:Math.atan2(d.y,fw),r0:d.length(),lat0:d.x*rx+d.z*rz};if(cf.arc.th0<Math.PI/2)cf.arc.th0+=Math.PI*2}
   const end=cofStuckPose(e,new THREE.Vector3(),new THREE.Vector3()).sub(A),fw1=end.x*fx+end.z*fz,th1=Math.atan2(end.y,fw1),r1=end.length(),lat1=end.x*rx+end.z*rz;
-  const th=cf.arc.th0+(th1-cf.arc.th0)*qq,rr=cf.arc.r0+(r1-cf.arc.r0)*qq+Math.sin(Math.PI*qq)*.35*K,lt=cf.arc.lat0+(lat1-cf.arc.lat0)*qq;
-  T=_cT.set(A.x+fx*Math.cos(th)*rr+rx*lt,A.y+Math.sin(th)*rr,A.z+fz*Math.cos(th)*rr+rz*lt);fix=true;lie=false;if(q>.88){cofStuckPose(e,new THREE.Vector3(),_cU);U=_cU}}
+  const th=cf.arc.th0+(th1-cf.arc.th0)*qq,rr=cf.arc.r0+(r1-cf.arc.r0)*qq+Math.sin(Math.PI*qq)*.2*K,lt=cf.arc.lat0+(lat1-cf.arc.lat0)*qq;
+  T=_cT.set(A.x+fx*Math.cos(th)*rr+rx*lt,A.y+Math.sin(th)*rr,A.z+fz*Math.cos(th)*rr+rz*lt);cf.armTh=th;fix=true;lie=false;if(q>.88){cofStuckPose(e,new THREE.Vector3(),_cU);U=_cU}}
  else if(a&&e.st==='rec'&&a.sty==='spin'&&e.t<SPIN_T+SPIN_S+.05){/* 腕の外側を水平に回る（鎖が伸びる） */let dx=A.x-e.pos.x,dz=A.z-e.pos.z;const l=Math.hypot(dx,dz)||1;dx/=l;dz/=l;k=e.t<.08?14:30;lie=false;T=_cT.set(A.x+dx*Lc*1.1,A.y-.25*Lc,A.z+dz*Lc*1.1)}
  else if(a&&a.kind==='chain'&&e.st==='rec'&&e.t<.62){/* 正面へまっすぐ投げて、鎖を引いて戻す */const D=cofThrow(e)*Math.sin(Math.PI*clamp(e.t/.6,0,1));k=e.t<.1?30:60;lie=false;T=_cT.set(A.x+fx*(Lc*.6+D),Math.max(.5,A.y-.35),A.z+fz*(Lc*.6+D));U=_cU.set(-fx,0,-fz)}
- if(!(a&&e.st==='wind'&&a.coffin))cf.arc=null;
+ if(!(a&&e.st==='wind'&&a.coffin&&e.t>a.wind-swg(a))){cf.arc=null;cf.armTh=null}
  if(fix)p.copy(T);else{p.lerp(T,1-Math.exp(-k*dt));if(lie)p.y+=(floorY-p.y)*(1-Math.exp(-9*dt))}
  if(p.y<floorY)p.y=floorY;
  if(!U){if(lie||p.y<floorY+.05){/* 床では寝かせる：吊り環を鎖の側へ向けて水平に */let hx=A.x-p.x,hz=A.z-p.z;const hl=Math.hypot(hx,hz)||1;U=_cU.set(hx/hl,0,hz/hl)}
