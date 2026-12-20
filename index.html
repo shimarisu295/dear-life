@@ -2613,7 +2613,7 @@ const XSTANCE={slam:BSTANCE.slam,spin:BSTANCE.spin,
 const ESTANCE={throwR:{clavR:[0,-.4,-.2],armR:[-2.5,-.5,-.4],foreR:[-1.3,0,0],handR:[.4,0,0],clavL:[0,.2,0],armL:[-1.1,.35,.3],foreL:[-.5,0,0],chest:[-.1,-.55,0],spine:[0,-.45,0],head:[0,.6,0],thighL:[-.6,0,.1],thighR:[.3,0,-.1],shinL:[.5,0,0],shinR:[.4,0,0],crouch:.1},
  riteB:{clavL:[0,-.2,.35],armL:[-2.95,0,.2],foreL:[-.15,0,0],handL:[.3,0,0],clavR:[0,.2,0],armR:[-1.5,0,-.15],foreR:[-.1,0,0],chest:[-.3,0,0],spine:[-.25,0,0],head:[-.55,0,0],crouch:0}};
 /* 斧槍の振り抜き：手首の向き（当たる瞬間に、穂先・斧刃が床の当たり範囲を通る向き） */
-const SWG=.24,swg=a=>a.sty==='side'?.1:SWG;/* 斧槍は重いので、当たりの少し前から振り始める（当たる瞬間に刃が届いているように） */
+const SWG=.24,swg=a=>a.sty==='side'?.1:a.coffin?.4:SWG;/* 斧槍は重いので、当たりの少し前から振り始める（当たる瞬間に刃が届いているように） */
 const HSTRIKE={slam:[3.18,3.4,.5],sweep:[1.91,.03,-.05],thrust:[.58,-1.41,-1.5]},HSPIN=[2.7,-4.28,3.17];
 const preSwing=(e,a)=>a.kind==='circle'&&!!HSTRIKE[a.stc]&&(e.type==='boss'||(e.zb&&(e.type==='knight'||(e.type==='exec'&&a.stc==='slam'))));
 /* 当たり範囲＝武器が実際に通る場所（[前への距離, 半径, 測ったときの大きさ]）。見た目から測った値 */
@@ -2805,38 +2805,33 @@ const COF_TILT=.45,COF_SINK=.42,_cA=new THREE.Vector3(),_cT=new THREE.Vector3(),
 const cofK=e=>(e.sc||1.55)/1.55,cofLc=e=>1.25*cofK(e),cofLen=e=>1.32*.55*(e.sc||1.55),cofLand=e=>2.3*cofK(e),cofThrow=e=>5.2*cofK(e);
 function cofStuckPose(e,ring,u){const fx=Math.sin(e.face),fz=Math.cos(e.face),L=cofLen(e),bury=COF_SINK*1.2*.55*(e.sc||1.55);
  u.set(-fx*Math.sin(COF_TILT),Math.cos(COF_TILT),-fz*Math.sin(COF_TILT));const d=cofLand(e);ring.set(e.pos.x+fx*d,-bury*Math.cos(COF_TILT),e.pos.z+fz*d).addScaledVector(u,L);return ring}
-function aimCoffin(e,r,dt){const w=r.coffin;if(!w||!e.cf||!r.cuff)return;const cf=e.cf,a=e.atk,sc=e.sc||1.55,S=.55*sc,L=cofLen(e),Lc=cofLc(e);dt=Math.min(dt,.05);
- e.g.updateMatrixWorld(true);const A=r.cuff.getWorldPosition(_cA),fx=Math.sin(e.face),fz=Math.cos(e.face);
- if(!cf.p){cf.p=A.clone().add(new THREE.Vector3(-fx*.3,-Lc,-fz*.3));cf.p.y=Math.max(cf.p.y,.2)}
- const p=cf.p,v=cf.v,u=cf.u;let mode='free',T=null,U=null,k=0;
+function aimCoffin(e,r,dt){const w=r.coffin;if(!w||!e.cf||!r.cuff)return;const cf=e.cf,a=e.atk,sc=e.sc||1.55,S=.55*sc,L=cofLen(e),Lc=cofLc(e),K=cofK(e);dt=Math.min(dt,.05);
+ e.g.updateMatrixWorld(true);const A=r.cuff.getWorldPosition(_cA),fx=Math.sin(e.face),fz=Math.cos(e.face),rx=-fz,rz=fx,floorY=.16*S/.85;
+ /* ふだん：体の右後ろの床に寝かせて引きずる。歩くとわずかに左右へ揺れる */
+ const sway=Math.sin(G.time*1.7+e.pos.x)*.14*K,idle=new THREE.Vector3(e.pos.x-fx*1.05*K+rx*(.45*K+sway),floorY,e.pos.z-fz*1.05*K+rz*(.45*K+sway));
+ if(!cf.p)cf.p=idle.clone();const p=cf.p,u=cf.u;let T=idle,U=null,k=4.5,lie=true,fix=false;
  const stuck=e.st==='rec'&&e.stuckT&&G.time-e.stuckT<1.5;
- if(stuck){mode='fix';T=cofStuckPose(e,_cT,_cU);U=_cU}
- else if(a&&e.st==='wind'&&a.coffin){const g=swg(a),s0=a.wind-g;
-  if(e.t<s0){mode='kin';k=7;T=_cT.set(A.x-fx*.55*Lc,A.y+.75*Lc,A.z-fz*.55*Lc)}
-  else{/* 頭上から前の床へ、弧を描いて落とす */const q=clamp((e.t-s0)/g,0,1),qq=q*q;if(!cf.s0){cf.s0=p.clone().sub(A);cf.r0=cf.s0.length();cf.s0.normalize()}
-   const end=cofStuckPose(e,new THREE.Vector3(),_cU).sub(A),r1=end.length();end.normalize();const ang=Math.acos(clamp(cf.s0.dot(end),-1,1));
-   const ax=new THREE.Vector3().crossVectors(cf.s0,end);if(ax.lengthSq()<1e-6)ax.set(fz,0,-fx);ax.normalize();
-   T=_cT.copy(cf.s0).applyAxisAngle(ax,ang*qq).multiplyScalar(cf.r0+(r1-cf.r0)*qq).add(A);mode='fix';if(q>.85){U=_cU}}}
- else if(a&&e.st==='rec'&&a.sty==='spin'&&e.t<SPIN_T+SPIN_S+.05){/* 腕の外側を水平に回る */let dx=A.x-e.pos.x,dz=A.z-e.pos.z;const l=Math.hypot(dx,dz)||1;dx/=l;dz/=l;mode='kin';k=e.t<.08?14:30;T=_cT.set(A.x+dx*Lc*.95,A.y-.2*Lc,A.z+dz*Lc*.95)}
- else if(a&&a.kind==='chain'&&e.st==='wind'){mode='kin';k=8;T=_cT.set(A.x-fx*.75*Lc,A.y-.25*Lc,A.z-fz*.75*Lc)}
- else if(a&&a.kind==='chain'&&e.st==='rec'&&e.t<.62){/* 正面へまっすぐ投げて、鎖を引いて戻す */const D=cofThrow(e)*Math.sin(Math.PI*clamp(e.t/.6,0,1));mode='fix';T=_cT.set(A.x+fx*(Lc*.6+D),Math.max(.5,A.y-.35),A.z+fz*(Lc*.6+D));U=_cU.set(-fx,0,-fz)}
- if(!(a&&e.st==='wind'&&a.coffin))cf.s0=null;
- const px=p.x,py=p.y,pz=p.z;
- if(mode==='fix'){p.copy(T);v.set((p.x-px)/dt,(p.y-py)/dt,(p.z-pz)/dt)}
- else if(mode==='kin'){p.lerp(T,1-Math.exp(-k*dt));v.set((p.x-px)/dt,(p.y-py)/dt,(p.z-pz)/dt)}
- else{/* 鎖に吊られて揺れる */if(cf.wasFix){v.y=Math.max(v.y,3.2);cf.wasFix=false}v.y-=18*dt;v.multiplyScalar(1-1.2*dt);p.addScaledVector(v,dt);
-  const d=_cS.subVectors(p,A),dl=d.length();if(dl>Lc){d.multiplyScalar(1/dl);p.copy(A).addScaledVector(d,Lc);const vr=v.dot(d);if(vr>0)v.addScaledVector(d,-vr)}
-  const hmin=.2*S/.85;if(p.y<hmin){p.y=hmin;if(v.y<0)v.y=0;v.x*=1-Math.min(1,9*dt);v.z*=1-Math.min(1,9*dt)}}
- if(mode==='fix'&&stuck)cf.wasFix=true;
- /* 棺の向き：鎖の延長線（吊り環が鎖側）。床に着いたら寝かせて引きずる */
- if(!U){U=_cU.subVectors(A,p);const ul=U.length();if(ul<.05)U.set(0,1,0);else U.multiplyScalar(1/ul);
-  const by=p.y-U.y*L;if(by<.12&&mode!=='fix'){let hx=p.x-A.x,hz=p.z-A.z;const hl=Math.hypot(hx,hz);if(hl<.05){hx=-fx;hz=-fz}else{hx/=hl;hz/=hl}const sa=clamp((p.y-.12)/L,0,1),ca=Math.sqrt(1-sa*sa);U.set(-hx*ca,sa,-hz*ca)}}
+ if(stuck){T=cofStuckPose(e,_cT,_cU);U=_cU;fix=true;lie=false}
+ else if(a&&e.st==='wind'&&a.coffin&&e.t>a.wind-swg(a)){/* 後ろの床から頭上を通る縦の大きな弧で、前の床へ一気に落とす */
+  const g=swg(a),q=clamp((e.t-(a.wind-g))/g,0,1),qq=q*q*(1.6-.6*q);
+  if(!cf.arc){const d=_cS.subVectors(p,A),fw=d.x*fx+d.z*fz;cf.arc={th0:Math.atan2(d.y,fw),r0:d.length(),lat0:d.x*rx+d.z*rz};if(cf.arc.th0<Math.PI/2)cf.arc.th0+=Math.PI*2}
+  const end=cofStuckPose(e,new THREE.Vector3(),new THREE.Vector3()).sub(A),fw1=end.x*fx+end.z*fz,th1=Math.atan2(end.y,fw1),r1=end.length(),lat1=end.x*rx+end.z*rz;
+  const th=cf.arc.th0+(th1-cf.arc.th0)*qq,rr=cf.arc.r0+(r1-cf.arc.r0)*qq+Math.sin(Math.PI*qq)*.35*K,lt=cf.arc.lat0+(lat1-cf.arc.lat0)*qq;
+  T=_cT.set(A.x+fx*Math.cos(th)*rr+rx*lt,A.y+Math.sin(th)*rr,A.z+fz*Math.cos(th)*rr+rz*lt);fix=true;lie=false;if(q>.88){cofStuckPose(e,new THREE.Vector3(),_cU);U=_cU}}
+ else if(a&&e.st==='rec'&&a.sty==='spin'&&e.t<SPIN_T+SPIN_S+.05){/* 腕の外側を水平に回る（鎖が伸びる） */let dx=A.x-e.pos.x,dz=A.z-e.pos.z;const l=Math.hypot(dx,dz)||1;dx/=l;dz/=l;k=e.t<.08?14:30;lie=false;T=_cT.set(A.x+dx*Lc*1.1,A.y-.25*Lc,A.z+dz*Lc*1.1)}
+ else if(a&&a.kind==='chain'&&e.st==='rec'&&e.t<.62){/* 正面へまっすぐ投げて、鎖を引いて戻す */const D=cofThrow(e)*Math.sin(Math.PI*clamp(e.t/.6,0,1));k=e.t<.1?30:60;lie=false;T=_cT.set(A.x+fx*(Lc*.6+D),Math.max(.5,A.y-.35),A.z+fz*(Lc*.6+D));U=_cU.set(-fx,0,-fz)}
+ if(!(a&&e.st==='wind'&&a.coffin))cf.arc=null;
+ if(fix)p.copy(T);else{p.lerp(T,1-Math.exp(-k*dt));if(lie)p.y+=(floorY-p.y)*(1-Math.exp(-9*dt))}
+ if(p.y<floorY)p.y=floorY;
+ if(!U){if(lie||p.y<floorY+.05){/* 床では寝かせる：吊り環を鎖の側へ向けて水平に */let hx=A.x-p.x,hz=A.z-p.z;const hl=Math.hypot(hx,hz)||1;U=_cU.set(hx/hl,0,hz/hl)}
+  else{U=_cU.subVectors(A,p);const ul=U.length();if(ul<.05)U.set(0,1,0);else U.multiplyScalar(1/ul)}}
+ const mode=lie?'free':'kin';
  u.lerp(U,1-Math.exp(-(mode==='free'?10:22)*dt)).normalize();
  /* 世界での置き方を、敵の体（e.g）の中の値に直す */
  const side=_cS.set(fz,0,-fx);side.addScaledVector(u,-side.dot(u));if(side.lengthSq()<1e-4)side.set(1,0,0);side.normalize();const fw=new THREE.Vector3().crossVectors(side,u);
  _cM.makeBasis(side,u,fw);_cQ.setFromRotationMatrix(_cM);const ctr=_cT.copy(p).addScaledVector(u,-.72*S);
  const gi=e.g.quaternion.clone().invert(),gs=e.g.scale.x||1;w.position.copy(e.g.worldToLocal(ctr.clone()));w.quaternion.copy(gi).multiply(_cQ);w.scale.setScalar(S/gs);
- /* 鎖の輪 */const lk=r.cLinks;if(lk){const B=p.clone(),dist=A.distanceTo(B),step=.13*S/.85,n=Math.min(90,Math.max(2,Math.ceil(dist/step)));const sag=mode==='free'?Math.max(0,Lc-dist)*.6:0;
+ /* 鎖の輪 */const lk=r.cLinks;if(lk){const B=p.clone(),dist=A.distanceTo(B),step=.13*S/.85,n=Math.min(90,Math.max(2,Math.ceil(dist/step)));const sag=mode==='free'?dist*.06:0;
   const dir=new THREE.Vector3().subVectors(B,A).normalize(),q0=new THREE.Quaternion().setFromUnitVectors(_cY,dir),q90=new THREE.Quaternion().setFromAxisAngle(_cY,Math.PI/2),m=new THREE.Matrix4(),pos=new THREE.Vector3(),qq=new THREE.Quaternion(),sc3=new THREE.Vector3(S,S,S),gm=e.g.matrixWorld.clone().invert();
   for(let i=0;i<n;i++){const t=(i+.5)/n;pos.lerpVectors(A,B,t);pos.y-=sag*4*t*(1-t);qq.copy(q0);if(i%2)qq.multiply(q90);m.compose(pos,qq,sc3);m.premultiply(gm);lk.setMatrixAt(i,m)}lk.count=n;lk.instanceMatrix.needsUpdate=true}}
 
