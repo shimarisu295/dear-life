@@ -7243,7 +7243,7 @@ function buildDev(){const body=$('devBody');body.innerHTML='';
  head('敵を呼ぶ');
  for(const [t,n] of [['ghoul','亡者'],['archer','弓兵'],['knight','盾の騎士'],['exec','鎖の処刑人'],['exorcist','エクソシスト'],['mimic','ミミック'],['nun','溺れた修道女'],['beast','燃える獣'],['guard','近衛兵'],['bonepile','骨の寄せ集め'],['digger','墓掘り'],['choir','聖歌隊の亡霊'],['bell','鐘撞き'],['treant','燃える樹人'],['wolf','灰狼'],['xbow','弩兵'],['shield','近衛の盾兵'],['boss','聖騎士']])btn(n,()=>{if(G.state!=='play')return;const e=spawnEnemy(t,P.pos.x+Math.sin(P.face)*5,P.pos.z+Math.cos(P.face)*5,-1);resolve(e.pos,e.rad);e.face=P.face+Math.PI;e.st='chase';e.cd=1});
  head('主を呼ぶ');
- ZONES.forEach(Z=>btn(Z.boss.name||NEMESIS,()=>{if(G.state!=='play')return;const e=spawnZoneBoss(Z,P.pos.x+Math.sin(P.face)*6,P.pos.z+Math.cos(P.face)*6,-1);resolve(e.pos,e.rad);e.face=P.face+Math.PI;e.st='chase';e.cd=1.5}));
+ ZONES.forEach(Z=>btn(Z.boss.name||NEMESIS,()=>{if(G.state!=='play')return;const e=spawnZoneBoss(Z,P.pos.x+Math.sin(P.face)*6,P.pos.z+Math.cos(P.face)*6,-1);resolve(e.pos,e.rad);e.face=P.face+Math.PI;e.st='chase';e.cd=1.5;/* 呼び出した主にも体力の区切りをつけ、形態が変わるようにする */$('bossName').textContent=e.zb?e.zb.name:(G.lost.nemesis?NEM_BLOT:NEMESIS);$('bossBar').style.width='100%';$('bossGhost').style.width='100%';$('boss').style.display='block';bossGatesInit(e)}));
  head('切り替え');
  const tog=(t,k)=>btn(t,()=>{DEV[k]=!DEV[k]},k);
  tog('代償を払わない','noCost');tog('無敵（寿命も減らない）','god');tog('敵を止める','freeze');tog('カメラを寄せる','zoom');tog('奥義の使用制限なし','finFree');
