@@ -1270,9 +1270,10 @@ const IFRIT_MDL={"parts":[["spine","rock",465,984],["chest","rock",811,1584],["c
 const IFM={geo:null,mat:null,t:{value:0}};
 function ifritGeo(){return IFM.geo||(IFM.geo=mdlGeo(IFRIT_MDL))}
 /* Blenderから書き出した形を読み込む（関節×材質ごと） */
-function mdlGeo(MDL){const bin=Uint8Array.from(atob(MDL.b64),c=>c.charCodeAt(0)).buffer;let o=0;const lin=x=>{x/=255;return x<=.04045?x/12.92:Math.pow((x+.055)/1.055,2.4)};
+const MDL_LUT=Float32Array.from({length:256},(_,i)=>{const x=i/255;return x<=.04045?x/12.92:Math.pow((x+.055)/1.055,2.4)});
+function mdlGeo(MDL){const bin=Uint8Array.from(atob(MDL.b64),c=>c.charCodeAt(0)).buffer;let o=0;const lin=MDL_LUT;
  return MDL.parts.map(([bone,kind,n,ni])=>{const P=new Int16Array(bin.slice(o,o+n*6));o+=n*6;const C=new Uint8Array(bin,o,n*4);o+=n*4;const I=new Uint16Array(bin.slice(o,o+ni*2));o+=ni*2;
-  const p=new Float32Array(n*3),c=new Float32Array(n*3),w=new Float32Array(n);for(let i=0;i<n;i++){for(let j=0;j<3;j++){p[i*3+j]=P[i*3+j]/16000;c[i*3+j]=lin(C[i*4+j])}w[i]=C[i*4+3]/255}
+  const p=new Float32Array(n*3),c=new Float32Array(n*3),w=new Float32Array(n);for(let i=0;i<n;i++){for(let j=0;j<3;j++){p[i*3+j]=P[i*3+j]/16000;c[i*3+j]=lin[C[i*4+j]]}w[i]=C[i*4+3]/255}
   let g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));g.setAttribute('color',new THREE.BufferAttribute(c,3));if(kind==='flame')g.setAttribute('aTip',new THREE.BufferAttribute(w,1));g.setIndex(new THREE.BufferAttribute(I,1));
   if(['rock','gold','skin','bone','iron','memb','fea','cloth','glass'].includes(kind)){g=g.toNonIndexed();g.computeVertexNormals()}g.computeBoundingSphere();g.boundingSphere.radius*=1.3;return {bone,kind,g}})}
 function ifritMats(){if(IFM.mat)return IFM.mat;const DS=THREE.DoubleSide;
@@ -1485,7 +1486,7 @@ function buildHero(){
  const human=[];r.root.traverse(o=>{if(o.isMesh)human.push(o)});const swordSet=new Set();sword.traverse(o=>swordSet.add(o));for(let i=human.length-1;i>=0;i--)if(swordSet.has(human[i]))human.splice(i,1);
  // 悪魔に体を預けた姿（悪魔ごとに部品と色を切り替える）
  const dm=M(0x140b22,{emissive:0x7a3cff,emissiveIntensity:.5,side:DS,metalness:.3,roughness:.5}),glow=new THREE.MeshBasicMaterial({color:0xb08cff,transparent:true,opacity:.55,blending:THREE.AdditiveBlending,depthWrite:false,side:DS});
- const dp=[];const dadd=(tag,geo,mat,par,x,y,z,rx,ry,rz)=>{if(tag==='ifX'||tag==='ifritX'||tag==='lvX'||tag==='leviX'||tag==='bhX'){const q=new THREE.Object3D();q.userData.base=new THREE.Vector3(1,1,1);q.material={};return q}/* 作り直す前のイフリート・リヴァイアサン・ベヒモスの部品は作らない */const p=part(geo,mat,par,x,y,z,false);p.rotation.set(rx||0,ry||0,rz||0);p.userData.base=p.scale.clone();p.userData.tag=tag;p.scale.setScalar(.001);p.visible=false;dp.push(p);return p};
+ const LIVE=new Set(Object.values(DEMONS).flatMap(d=>d.tags));const dp=[];const dadd=(tag,geo,mat,par,x,y,z,rx,ry,rz)=>{if(!LIVE.has(tag)){const q=new THREE.Object3D();q.userData.base=new THREE.Vector3(1,1,1);q.material={};return q}/* どの悪魔も使っていない古い部品は作らない */const p=part(geo,mat,par,x,y,z,false);p.rotation.set(rx||0,ry||0,rz||0);p.userData.base=p.scale.clone();p.userData.tag=tag;p.scale.setScalar(.001);p.visible=false;dp.push(p);return p};
  for(const sd of [-1,1]){
   dadd('horn',gc('dHorn',()=>{const g=new THREE.ConeGeometry(.045,.42,5);g.translate(0,.21,0);return g}),dm,r.head,sd*.12,.24,-.04,-.55,0,-sd*.55);
   dadd('horn',gc('dHorn2',()=>{const g=new THREE.ConeGeometry(.03,.22,4);g.translate(0,.11,0);return g}),dm,r.head,sd*.16,.12,-.08,-.9,0,-sd*1.1);
@@ -1519,51 +1520,10 @@ function buildHero(){
  for(const sd of ['L','R'])flames.push(dadd('flame',gc('fFlame2',()=>{const g=new THREE.ConeGeometry(.08,.42,4);g.translate(0,.21,0);return g}),glow,r['arm'+sd],0,.06,0,0,0,sd==='L'?-.3:.3));
  for(const sd of ['L','R'])flames.push(dadd('flame',gc('fFlame3',()=>{const g=new THREE.ConeGeometry(.05,.25,4);g.translate(0,.12,0);return g}),glow,r['hand'+sd],0,-.05,0,0,0,0));
  // ===== イフリート：煙なき炎の巨人 =====
- const fIn=new THREE.MeshBasicMaterial({color:0xffd27a,transparent:true,opacity:.38,blending:THREE.AdditiveBlending,depthWrite:false,side:DS});
- const fMid=fIn.clone();fMid.color.setHex(0xff7a20);fMid.opacity=.3;const fOut=fIn.clone();fOut.color.setHex(0xff3a10);fOut.opacity=.18;
- const obs=M(0x140806,{emissive:0xff3a00,emissiveIntensity:.18,metalness:.35,roughness:.45}),lava=new THREE.MeshBasicMaterial({color:0xffb04a});
- const IF={shells:[],mane:[],orbit:null,tail:null,flick:[]};
- [[fIn,.24,.75],[fMid,.3,.95],[fOut,.37,1.15]].forEach(([mt,rad,h],k)=>IF.shells.push(dadd('ifritX',gc('ifShell'+k,()=>{const g=new THREE.ConeGeometry(rad,h,9,1,true);g.translate(0,h/2,0);return g}),mt,r.spine,0,-.05,0)));
- IF.tail=grp(r.hips,0,0,0);
- const tMid=fMid.clone();tMid.opacity=.2;const tOut=fOut.clone();tOut.opacity=.12;
- [[tMid,.42,1],[tOut,.55,1.05]].forEach(([mt,rad,h],k)=>IF.flick.push(dadd('ifritX',gc('ifTail'+k,()=>{const g=new THREE.ConeGeometry(rad,h,10,1,true);g.rotateX(Math.PI);g.translate(0,-h/2+.05,0);return g}),mt,IF.tail,0,0,0)));
- for(let k=0;k<7;k++){const l=.45+((k*37)%10)/22,sp=(k-3)*.22;IF.mane.push(dadd('ifritX',gc('ifMane'+k,()=>{const g=new THREE.ConeGeometry(.07,l,4);g.translate(0,l/2,0);return g}),k%2?fMid:fIn,r.head,sp*.35,.2,-.08,-1.75-Math.abs(sp)*.25,0,-sp*.35))}
- for(const sd of [-1,1]){dadd('ifritX',ttube(sd<0?'ifHornR':'ifHornL',[[0,0,0],[sd*.1,.05,0],[sd*.2,.16,-.04],[sd*.24,.32,-.1],[sd*.2,.46,-.12],[sd*.13,.54,-.08]],.055,.006,24,7),obs,r.head,sd*.12,.22,-.02);
-  dadd('ifritX',gc('ifHornTip',()=>new THREE.SphereGeometry(.014,5,4)),lava,r.head,sd*.25,.76,-.1);for(let k=0;k<3;k++)dadd('ifritX',gc('ifHornRing',()=>new THREE.TorusGeometry(.045,.008,4,10)),gc('ifGoldM',()=>M(0xd8a83a,{metalness:.85,roughness:.25,emissive:0x5a3000,emissiveIntensity:.45})),r.head,sd*(.17+k*.04),.25+k*.06,-.03,1.3,0,sd*.6)}
- for(const sd of ['L','R']){
-  IF.flick.push(dadd('ifritX',gc('ifSleeve',()=>{const g=new THREE.ConeGeometry(.12,.55,6,1,true);g.translate(0,.27,0);return g}),fMid,r['fore'+sd],0,-.25,0,2.6,0,0));
-  dadd('ifritX',gc('ifBowl',()=>new THREE.CylinderGeometry(.13,.07,.08,7)),obs,r['arm'+sd],0,.07,0);
-  IF.flick.push(dadd('ifritX',gc('ifBowlF',()=>{const g=new THREE.ConeGeometry(.11,.4,5);g.translate(0,.2,0);return g}),fIn,r['arm'+sd],0,.1,0))}
- IF.flick.push(dadd('ifritX',gc('ifOrb',()=>new THREE.IcosahedronGeometry(.13,0)),fIn,r.handL,0,-.14,.05));
- const crG=gc('ifCrack',()=>new THREE.BoxGeometry(.012,.14,.012));
- for(let k=0;k<7;k++)dadd('ifritX',crG,lava,r.spine,((k*29)%10/10-.5)*.22,.08+k*.06,.19,0,0,((k*53)%10/10-.5)*1.2);
- for(const sd of ['L','R'])for(let k=0;k<3;k++)dadd('ifritX',crG,lava,r['thigh'+sd],((k*31)%10/10-.5)*.06,-.1-k*.1,.07,0,0,((k*17)%10/10-.5));
- IF.orbit=grp(r.root,0,1.05,0);
- dadd('ifritX',gc('ifRing',()=>{const g=new THREE.TorusGeometry(.85,.025,4,28);g.rotateX(Math.PI/2);return g}),fMid,IF.orbit,0,0,0,.25,0,.15);
- for(let k=0;k<3;k++){const a=k/3*Math.PI*2;IF.flick.push(dadd('ifritX',gc('ifOrb',()=>null),fIn,IF.orbit,Math.sin(a)*.85,0,Math.cos(a)*.85))}
+ const IF={orbit:grp(r.root,0,1.05,0),tail:grp(r.hips,0,0,0),shells:[],mane:[],flick:[]};/* 炎の体は ifritModel() が付ける */
  // ===== リヴァイアサン：海の大蛇 =====
  const scl=new THREE.MeshStandardMaterial({color:0x0f3c40,metalness:.55,roughness:.3,flatShading:true,emissive:0x0a4a48,emissiveIntensity:.35});
- const memb=new THREE.MeshStandardMaterial({color:0x2fb3a8,transparent:true,opacity:.62,side:DS,emissive:0x1d8f86,emissiveIntensity:.55,flatShading:true,depthWrite:false});
- const spotM=new THREE.MeshBasicMaterial({color:0xa8fff4}),swirlM=new THREE.MeshBasicMaterial({color:0x7fe8dc,transparent:true,opacity:.2,blending:THREE.AdditiveBlending,depthWrite:false});
- const LV={tail:[],swirl:null};
- const hexG=gc('lvScale',()=>{const g=new THREE.CylinderGeometry(.05,.05,.014,6);g.rotateX(Math.PI/2);return g});
- for(let row=0;row<5;row++)for(let k=0;k<12;k++){const a=k/12*Math.PI*2+(row%2)*.26,y=.1+row*.085,rad=.168+row*.008;dadd('leviX',hexG,scl,r.spine,Math.sin(a)*rad,y,Math.cos(a)*rad,0,a,0)}
- for(const sd of ['L','R'])for(let k=0;k<4;k++)dadd('leviX',hexG,scl,r['arm'+sd],(k%2-.5)*.05,-.06-k*.06,.055,0,0,0);
- for(const sd of [-1,1])for(let k=0;k<4;k++)dadd('leviX',gc('lvSpot',()=>new THREE.SphereGeometry(.02,4,3)),spotM,r.spine,sd*.195,.12+k*.1,.03);
- dadd('leviX',gc('lvCrestM',()=>{const g=new THREE.CircleGeometry(.55,10,.15,1.35);g.rotateY(Math.PI/2);return g}),memb,r.head,0,.18,-.05);
- for(let k=0;k<5;k++)dadd('leviX',gc('lvCrestS',()=>{const g=new THREE.ConeGeometry(.02,.6,4);g.translate(0,.3,0);return g}),scl,r.head,0,.18,-.05,.2+k*.3-Math.PI/2,0,0);
- dadd('leviX',gc('lvSailM',()=>{const g=new THREE.CircleGeometry(.75,14,-1.1,2.2);g.rotateY(Math.PI/2);return g}),memb,r.chest,0,-.22,-.12);
- for(let k=0;k<7;k++)dadd('leviX',gc('lvSailS',()=>{const g=new THREE.ConeGeometry(.022,.8,4);g.translate(0,.4,0);return g}),scl,r.chest,0,-.22,-.12,-1+k*.33-Math.PI/2,0,0);
- for(const sd of ['L','R'])dadd('leviX',gc('lvArmFin',()=>{const g=new THREE.CircleGeometry(.45,8,-.9,1.4);g.rotateY(Math.PI/2);return g}),memb,r['fore'+sd],0,-.05,-.03);
- let tp=grp(r.hips,0,-.05,-.14);tp.rotation.x=-.6;LV.tail.push(tp);
- for(let k=0;k<10;k++){const L=.32,ra=.2*(1-k/11)+.03,rb=.2*(1-(k+1)/11)+.03;
-  dadd('leviX',gc('lvTail'+k,()=>{const g=new THREE.CylinderGeometry(ra,rb,L,7);g.translate(0,-L/2,0);g.rotateX(Math.PI/2);return g}),k%2?scl:dm,tp);
-  if(k%2===0&&k<8)dadd('leviX',gc('lvTailSpike',()=>{const g=new THREE.ConeGeometry(.03,.18,3);g.translate(0,.09,0);return g}),memb,tp,0,ra*.9,-L*.5);
-  const nx=grp(tp,0,0,-L);nx.rotation.x=.07;LV.tail.push(nx);tp=nx}
- dadd('leviX',gc('lvTailFin',()=>{const g=new THREE.CircleGeometry(.45,8,.6,1.9);g.rotateX(-Math.PI/2);return g}),memb,tp,0,0,0);
- LV.swirl=grp(r.root,0,0,0);
- for(let k=0;k<2;k++)(gc('lvSwirl'+k,()=>{const pts=[];for(let i=0;i<=40;i++){const t=i/40,a=t*Math.PI*5+k*Math.PI;pts.push(new V(Math.cos(a)*(.78-.15*t),.1+t*2,Math.sin(a)*(.78-.15*t)))}return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),60,.018,4)}),swirlM,LV.swirl);
-
+ const LV={tail:[],swirl:grp(r.root,0,0,0)};
  // ===== 完全変身：人の体を捨てた姿 =====
  const white=M(0xf0e8d4,{roughness:.4}),gold=M(0xd4a017,{metalness:.7,roughness:.3,emissive:0x5a3a00,emissiveIntensity:.4}),black=M(0x0e0c0a,{roughness:.6});
  const glass=new THREE.MeshStandardMaterial({color:0xdfe8f0,transparent:true,opacity:.3,roughness:.1,metalness:.1,side:DS,depthWrite:false});
@@ -1600,28 +1560,8 @@ function buildHero(){
   X.tmG=[[16,-.035,.30],[12,0,0,0,.87],[10,0,0,0,2.27],[14,0,0,0,-1.05],[8,0,0,3,.52]];X.tmG.forEach((q,k)=>{if(k){const p=X.tmG[q[3]],R_=.0115*(p[0]+q[0])/2;q[1]=p[1]+Math.cos(q[4])*R_;q[2]=p[2]+Math.sin(q[4])*R_}q.g=grp(r.spine,q[1],q[2],.1+.004*(k%2))});
   const hs=grp(sword,0,-1.19,0);X.tmSandA=grp(hs,.035,0,0);X.tmSandB=grp(hs,-.41,0,0)}
  // --- リヴァイアサン：海の龍蛇 ---
- {const lv=T('lvX');
-  // 地を這うとぐろから立ち上がる胴（鱗の玉を連ねた蛇体）
+ {/* 立ち上がる体は leviModel() が付ける。ここでは関節と、地を這う胴だけを作る */
   X.serpBody=grp(r.root,0,0,0);
-  const curve=new THREE.CatmullRomCurve3([[0,.2,-.6],[0,.45,-.6],[0,.75,-.52],[0,1.1,-.38],[0,1.45,-.3]].map(q=>new V(q[0],q[1],q[2])));
-  gc('lvBall',()=>new THREE.IcosahedronGeometry(1,1));gc('lvDorsal',()=>{const g=new THREE.ConeGeometry(.5,1,3);g.scale(.22,1,1);g.translate(0,.5,0);return g});
-  // 胴は一本のなめらかな管。腹側に蛇腹の板、背に鱗の帯と、帆のようにつながる背びれ
-  {const CP=[[.04,.22,-.62],[.06,.3,-.6],[.12,.55,-.56],[.06,.82,-.48],[-.05,1.12,-.38],[0,1.45,-.3],[0,1.58,-.25]];const curve=new THREE.CatmullRomCurve3(CP.map(q=>new V(...q)));
-   lv(ttube('lvTrunk',CP,.22,.25,40,12),scl,X.serpBody);
-   // 脇腹に並ぶ発光の斑点、こびりついたフジツボ、突き刺さったままの古い銛と千切れた錨鎖
-   {const lum=new THREE.MeshBasicMaterial({color:0xa8fff4}),barn=M(0x8a8a78,{roughness:1}),wood_=M(0x4a3a28,{roughness:.9}),ironL=M(0x3a3a3c,{metalness:.7,roughness:.45});
-    for(let k=0;k<12;k++){const t=.08+k*.075,p=curve.getPointAt(t),rad=.22+.03*t;for(const sd of [-1,1])lv(gc('lvLum',()=>new THREE.SphereGeometry(.018,5,4)),lum,X.serpBody,p.x+sd*rad*.97,p.y,p.z+.03)}
-    for(const [t,sd] of [[.15,1],[.22,1],[.4,-1],[.47,-1],[.7,1]]){const p=curve.getPointAt(t);for(let b=0;b<4;b++)lv(gc('lvBarn',()=>{const g=new THREE.CylinderGeometry(.015,.03,.03,6);g.rotateZ(Math.PI/2);return g}),barn,X.serpBody,p.x+sd*.23,p.y+(b%2)*.04-.02,p.z+(b>1?.03:-.02),0,0,sd>0?0:Math.PI)}
-    for(const [t,ry,rz] of [[.3,.4,-.9],[.55,-.3,1.1]]){const p=curve.getPointAt(t);const h=grp(X.serpBody,p.x,p.y,p.z-.15);h.rotation.set(-.6,ry,rz);lv(gc('lvHarpShaft',()=>{const g=new THREE.CylinderGeometry(.012,.014,.55,5);g.translate(0,.25,0);return g}),wood_,h);lv(gc('lvHarpHead',()=>{const g=new THREE.ConeGeometry(.03,.08,4);g.rotateX(Math.PI);return g}),ironL,h,0,-.02,0);lv(gc('lvHarpRope',()=>new THREE.TorusGeometry(.025,.006,4,8)),M(0xa89a7a,{roughness:1}),h,0,.45,0)}
-    {const P_=[];for(let i=0;i<=30;i++){const t=.05+i/30*.45,p=curve.getPointAt(t),a=i*.9;P_.push([p.x+Math.sin(a)*.24,p.y,p.z+Math.cos(a)*.24])}lv(ttube('lvChain',P_,.014,.014,60,4),ironL,X.serpBody);
-     for(let k=0;k<4;k++){const p=curve.getPointAt(.5),l=lv(gc('lvChainL',()=>new THREE.TorusGeometry(.03,.009,4,8)),ironL,X.serpBody,p.x+.2,p.y-.05-k*.05,p.z+.12);l.rotation.y=k%2?Math.PI/2:0}}}
-   // 足元で巻くとぐろ（細い尾の先から太く巻いて胴へつながる）
-   /* 足元の固定のとぐろは無し：胴の下は地を這う体（X.rope）が受け持つ */
-   for(let i=1;i<14;i++){const t=i/14,p=curve.getPointAt(Math.min(1,t)),tg=curve.getTangentAt(Math.min(1,t)),rad=.205+.04*t;
-    const bp=lv(gc('lvBellyPlate',()=>{const g=new THREE.CylinderGeometry(1,1,.09,10,1,true,-1,2);g.scale(1,1,1);return g}),belly,X.serpBody,p.x,p.y,p.z+.01);bp.quaternion.setFromUnitVectors(new V(0,1,0),tg);bp.userData.base.set(rad*1.03,1,rad*1.03);
-    if(i%2===0){const sb=lv(gc('lvScaleBand',()=>new THREE.TorusGeometry(1,.04,4,14,Math.PI*1.2)),stripeDark,X.serpBody,p.x,p.y,p.z);sb.quaternion.setFromUnitVectors(new V(0,0,1),tg).multiply(new THREE.Quaternion().setFromAxisAngle(new V(0,0,1),Math.PI*.9));sb.userData.base.setScalar(rad*1.01)}}
-   for(let k=0;k<9;k++){const t=.12+k*.1,p=curve.getPointAt(t),tg=curve.getTangentAt(t),rad=.22+.03*t;const f=lv(gc('lvDorsal',()=>null),memb,X.serpBody,p.x,p.y,p.z-rad*.85);f.rotation.set(-1.5+Math.atan2(tg.z,tg.y),0,0);f.userData.base.set(rad*.9,rad*(1.2+((k*7)%3)*.25),rad*1.1);
-    lv(gc('lvSpineR',()=>{const g=new THREE.ConeGeometry(.014,.24,4);g.translate(0,.12,0);return g}),white,X.serpBody,p.x,p.y,p.z-rad*.95,-1.35,0,0)}}
   // 地を這う胴（動きに合わせて伸び、止まるととぐろを巻く）
   {const g=new THREE.Group();g.visible=false;scene.add(g);const RN=48,balls=[],fins=[],pts=[];
    /* 地を這う胴は、立ち上がる胴と同じ太さ・同じ鱗の一本の管として毎フレーム作り直す */
@@ -1634,108 +1574,10 @@ function buildHero(){
    const kit=leviRopeKit(RN);g.add(kit.fin,kit.spot);
    const tf=new THREE.Mesh(kit.tail,leviMats().memb);g.add(tf);
    X.rope={g,kit,balls,fins,pts,tf,init:false,idle:0,N:RN,tube,JN,SEG,RR,RINGS}}
-  // 首（揺れる関節の連なり）
+  // 首（揺れる関節の連なり）と、頭・顎
   let nk=grp(X.serpBody,0,1.45,-.3);nk.rotation.x=.35;X.neck=[nk];
-  for(let k=0;k<6;k++){const rad=.21-k*.013;lv(gc('lvBall',()=>null),k%2?belly:scl,nk,0,.09,0).userData.base.setScalar(rad);
-   lv(gc('lvDorsal',()=>null),memb,nk,0,.09,-rad*.6,-1.5,0,0).userData.base.set(rad,rad*1.5,rad*1.2);
-   const nx=grp(nk,0,.18,0);nx.rotation.x=.15;X.neck.push(nx);nk=nx}
-  // 龍の頭
-  const hg=grp(nk,0,.1,0);hg.rotation.x=-1.25;hg.scale.setScalar(1.3);X.dHead=hg;
-  X.jaw=grp(hg,0,-.1,.06);
-  /* 龍の頭：鋭く尖った六角の鼻面、眉の張り出しの下で細く光る目、後ろへ流れる二対の角、棘の帆の冠、長い牙 */
-  {const glowLine=spotM,eyeGlow=new THREE.MeshBasicMaterial({color:0x9ffff0,transparent:true,opacity:.35,blending:THREE.AdditiveBlending,depthWrite:false,side:DS});
-   lv(gc('lvH2Skull',()=>{const g=new THREE.CylinderGeometry(.06,.2,.72,6);g.rotateX(Math.PI/2);g.translate(0,0,.2);g.scale(1,.52,1);return g}),scl,hg,0,.02,0);
-   lv(gc('lvH2Back',()=>{const g=new THREE.SphereGeometry(.2,6,5);g.scale(1,.7,1);return g}),scl,hg,0,.03,-.08);
-   lv(gc('lvH2Ridge',()=>new THREE.BoxGeometry(.012,.012,.46)),glowLine,hg,0,.085,.3,-.12,0,0);
-   for(const sd of [-1,1]){
-    lv(gc('lvH2Brow',()=>{const g=new THREE.BoxGeometry(.06,.045,.3);g.translate(0,0,.05);return g}),scl,hg,sd*.115,.1,.06,-.18,sd*.22,sd*-.2);
-    lv(gc('lvH2Eye',()=>new THREE.BoxGeometry(.075,.016,.02)),spotM,hg,sd*.13,.068,.14,0,sd*.55,sd*.12);
-    lv(gc('lvH2EyeG',()=>new THREE.PlaneGeometry(.2,.05)),eyeGlow,hg,sd*.15,.068,.12,0,sd*1.1,sd*.12);
-    lv(gc('lvH2Cheek',()=>{const g=new THREE.ConeGeometry(.05,.32,4);g.rotateX(-Math.PI/2);return g}),scl,hg,sd*.17,-.04,-.1,0,sd*.35,0);
-    lv(gc('lvH2Cheek2',()=>{const g=new THREE.ConeGeometry(.035,.22,4);g.rotateX(-Math.PI/2);return g}),white,hg,sd*.15,-.09,-.06,.25,sd*.5,0);
-    lv(gc('lvDNost',()=>new THREE.SphereGeometry(.02,4,3)),stripeDark,hg,sd*.04,.045,.55);
-    lv(ttube('lvH2Horn'+sd,[[sd*.09,.1,-.02],[sd*.16,.2,-.22],[sd*.2,.22,-.48],[sd*.17,.12,-.72],[sd*.12,.04,-.82]],.048,.005,22,6),white,hg);
-    lv(ttube('lvH2HornS'+sd,[[sd*.14,.02,-.06],[sd*.22,.04,-.24],[sd*.26,-.02,-.42]],.026,.004,12,5),white,hg);
-    for(let k=0;k<3;k++)lv(ttube('lvH2Frill'+sd+k,[[sd*.17,-.02-k*.04,-.12],[sd*(.26+k*.03),-.05-k*.05,-.3],[sd*(.3+k*.04),-.12-k*.06,-.5]],.02,.003,10,4),belly,hg);
-    lv(gc('lvDWhisk',()=>new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(new V(0,0,0),new V(.28,.02,.12),new V(.42,-.42,-.12)),12,.013,4)),belly,hg,sd*.06,-.03,.5,0,sd>0?0:Math.PI,0);
-    lv(gc('lvH2Fang',()=>{const g=new THREE.ConeGeometry(.024,.17,4);g.rotateX(Math.PI);g.translate(0,-.085,0);return g}),white,hg,sd*.06,-.06,.44)}
-   lv(gc('lvH2Crest',()=>{const sh=new THREE.Shape();sh.moveTo(.12,0);sh.lineTo(-.02,.32);sh.lineTo(-.1,.12);sh.lineTo(-.24,.42);sh.lineTo(-.3,.13);sh.lineTo(-.46,.34);sh.lineTo(-.5,0);sh.closePath();const g=new THREE.ExtrudeGeometry(sh,{depth:.012,bevelEnabled:false});g.translate(0,0,-.006);g.rotateY(-Math.PI/2);return g}),memb,hg,0,.1,0).userData.base.set(1,.72,.85);
-   for(const [z,h] of [[.02,.25],[-.2,.32],[-.39,.26]])lv(gc('lvH2CrestSp'+h,()=>{const g=new THREE.ConeGeometry(.016,h,4);g.translate(0,h/2,0);return g}),white,hg,0,.1,z,-.25,0,0);
-   lv(gc('lvH2Jaw',()=>{const g=new THREE.CylinderGeometry(.045,.13,.56,6);g.rotateX(Math.PI/2);g.translate(0,0,.26);g.scale(1,.38,1);return g}),belly,X.jaw);
-   for(let k=0;k<3;k++)lv(gc('lvH2Chin',()=>{const g=new THREE.ConeGeometry(.02,.1,4);g.rotateX(Math.PI*.8);return g}),white,X.jaw,0,-.05,.12+k*.1);
-   for(let k=0;k<5;k++)for(const sd of [-1,1]){lv(gc('lvDTooth',()=>{const g=new THREE.ConeGeometry(.014,.07,3);g.rotateX(Math.PI);return g}),white,hg,sd*(.09-k*.014),-.06,.16+k*.06);lv(gc('lvDTooth2',()=>new THREE.ConeGeometry(.012,.06,3)),white,X.jaw,sd*(.08-k*.013),.04,.12+k*.075)}
-   for(const sd of [-1,1])lv(gc('lvDGill',()=>{const g=new THREE.CircleGeometry(.3,8,-.6,1.5);g.rotateY(Math.PI/2);return g}),memb,hg,sd*.19,-.03,-.12,0,sd*.6,0)}
-  // 渦巻く水
-  X.swirl=grp(r.root,0,0,0);
-  /* 胴の脇に重なる鱗の列（縁がかすかに光る） */
-  for(let k=0;k<11;k++){const t=.1+k*.075,p=curve.getPointAt(t),rad=.235+.03*t;for(const sd of [-1,1])for(let j=0;j<2;j++){const q=lv(gc('lvScale',()=>{const g=new THREE.CircleGeometry(.075,6,0,Math.PI);g.rotateZ(Math.PI);return g}),j?scl:stripeDark,X.serpBody,p.x+sd*rad*.92,p.y+.04-j*.07,p.z+(j?.07:-.05),0,sd*Math.PI/2,0);q.material.side=DS}}
-  /* 首元の大きな胸びれ */
-  {const p=curve.getPointAt(.86);for(const sd of [-1,1]){lv(gc('lvPect',()=>{const g=new THREE.CircleGeometry(.5,10,-.2,1.4);g.rotateY(Math.PI/2);return g}),memb,X.serpBody,p.x+sd*.24,p.y,p.z+.05,.3,sd*.35,sd*-.4);
-   for(let k=0;k<5;k++)lv(gc('lvPectRay',()=>{const g=new THREE.CylinderGeometry(.006,.01,.48,3);g.translate(0,.24,0);return g}),belly,X.serpBody,p.x+sd*.25,p.y,p.z+.05,.3,sd*.35,sd*(-.4-1.4+.2+k*.3))}}
-  /* 首の光るえら、顎の下の髭と、牙から垂れる水 */
-  for(const nk of [X.neck[1],X.neck[2]])for(const sd of [-1,1])for(let k=0;k<3;k++)lv(gc('lvGillSlit',()=>new THREE.BoxGeometry(.006,.08,.03)),spotM,nk,sd*.19,.06+k*.035,.02,0,0,sd*.25);
-  for(const sd of [-1,1])lv(ttube('lvBarbel'+sd,[[0,0,0],[sd*.03,-.08,.04],[sd*.05,-.2,.02],[sd*.04,-.32,.06]],.012,.004,12,4),belly,X.jaw,sd*.04,-.02,.3);
-  {const drip=new THREE.MeshStandardMaterial({color:0x9ff0ea,transparent:true,opacity:.55,roughness:.05,emissive:0x2a9a90,emissiveIntensity:.6});
-   for(const [x,z,l] of [[.06,.25,.18],[-.05,.38,.26],[.02,.46,.14]])lv(gc('lvDrip'+l,()=>{const g=new THREE.CylinderGeometry(.006,.012,l,4);g.translate(0,-l/2,0);return g}),drip,X.jaw,x,-.02,z)}
-  /* 頭頂から背へ続く鱗の稜線 */
-  for(let k=0;k<6;k++)lv(gc('lvHeadRidge',()=>new THREE.ConeGeometry(.025,.07,4)),white,X.dHead,0,.16-k*.005,.35-k*.09,-.4,0,0);
- }
- // --- イフリート：溶岩と炎の巨躯 ---
- {const fx=T('ifX');
-  const gold=M(0xd8a83a,{metalness:.85,roughness:.25,emissive:0x5a3000,emissiveIntensity:.45}),obsD=M(0x0c0504,{emissive:0xff3a00,emissiveIntensity:.1,metalness:.4,roughness:.35});
-  // 胴：逆三角の厚い胸と割れた腹筋、黒曜の肌の継ぎ目から溶岩が覗く
-  fx(gc('ifCore',()=>new THREE.IcosahedronGeometry(.17,1)),fIn,r.spine,0,.3,.05);
-  fx(gc('ifTorsoS',()=>lathe([[0,-.02],[.15,0],[.16,.12],[.21,.3],[.3,.46],[.31,.54],[.2,.62],[0,.64]],12)),obs,r.spine);
-  for(const sd of [-1,1]){fx(gc('ifPec',()=>{const g=new THREE.SphereGeometry(.15,9,6);g.scale(1,.62,.55);return g}),obs,r.spine,sd*.12,.47,.16,0,sd*.25,sd*.12);
-   fx(gc('ifDelt',()=>{const g=new THREE.SphereGeometry(.13,8,6);g.scale(1,.9,1);return g}),obsD,r.spine,sd*.3,.53,0);
-   fx(gc('ifLat',()=>{const g=new THREE.SphereGeometry(.12,7,5);g.scale(.6,1.4,.9);return g}),obsD,r.spine,sd*.22,.33,-.04,0,0,sd*.25)}
-  /* 筋肉の盛り上がり：首から肩へ落ちる僧帽筋、脇腹の鋸筋、背骨に沿って突き出る黒曜の棘 */
-  for(const sd of [-1,1]){fx(gc('ifTrap',()=>{const g=new THREE.SphereGeometry(.12,8,6);g.scale(1,.5,.85);return g}),obsD,r.spine,sd*.13,.6,-.04,0,0,sd*-.45);
-   for(let k=0;k<3;k++)fx(gc('ifSerr',()=>{const g=new THREE.SphereGeometry(.035,6,4);g.scale(1.3,.6,.6);return g}),obs,r.spine,sd*(.2-k*.012),.36-k*.06,.1,0,0,sd*.5);
-   fx(ttube('ifSeamD'+sd,[[sd*.1,.6,.15],[sd*.22,.56,.12],[sd*.3,.46,.07]],.008,.003,10,4),lava,r.spine)}
-  for(let k=0;k<5;k++)fx(gc('ifSpine',()=>{const g=new THREE.ConeGeometry(.035,.12,4);g.rotateX(-Math.PI/2.4);return g}),obsD,r.spine,0,.2+k*.09,-.17-Math.sin(k/4*Math.PI)*.03);
-  for(let row=0;row<3;row++)for(const sd of [-1,1])fx(gc('ifAb',()=>{const g=new THREE.SphereGeometry(.05,7,5);g.scale(1,.75,.45);return g}),obs,r.spine,sd*.052,.13+row*.075,.168-row*.004);
-  // 溶岩の継ぎ目（胸から腹へ流れる）
-  const seams=[[[0,.58,.17],[.05,.5,.19],[.02,.42,.18],[-.03,.3,.17],[0,.12,.16]],[[.17,.55,.13],[.12,.46,.18],[.16,.38,.15]],[[-.17,.55,.13],[-.13,.45,.18],[-.18,.36,.14]],[[.22,.3,.08],[.18,.2,.1],[.14,.1,.12]]];
-  seams.forEach((pts,k)=>fx(ttube('ifSeam'+k,pts,.009,.004,12,4),lava,r.spine));
-  // 金の首環と、千切れた鎖の腕輪（封じられていた精霊の名残）
-  fx(gc('ifTorc',()=>{const g=new THREE.TorusGeometry(.17,.024,6,20,Math.PI*1.7);g.rotateX(Math.PI/2);g.rotateY(Math.PI*.35);return g}),gold,r.spine,0,.62,.02);
-  for(const sd of [-1,1])fx(gc('ifTorcEnd',()=>new THREE.SphereGeometry(.03,6,5)),gold,r.spine,sd*.07,.62,.17);
-  // 頭：張った眉、深い眼窩に燃える目、牙のある顎
-  fx(gc('ifSkull2',()=>{const g=new THREE.SphereGeometry(.15,10,8);g.scale(1,1.08,1.05);return g}),obs,r.head,0,.13,0);
-  /* 眉：箱ではなく、眉間で切れ上がる二枚の楔 */for(const sd of [-1,1])fx(gc('ifBrowW',()=>{const g=new THREE.ConeGeometry(.045,.15,4);g.rotateZ(Math.PI/2);g.scale(1,.5,.7);return g}),obsD,r.head,sd*.065,.185,.125,-.3,sd*.25,sd*.32);
-  for(const sd of [-1,1]){fx(gc('ifEyeF',()=>new THREE.SphereGeometry(.035,5,4)),lava,r.head,sd*.06,.14,.14);
-   fx(gc('ifCheek',()=>{const g=new THREE.SphereGeometry(.05,6,4);g.scale(1,.6,.7);return g}),obsD,r.head,sd*.09,.08,.1);
-   fx(gc('ifFang',()=>{const g=new THREE.ConeGeometry(.012,.06,4);g.rotateX(Math.PI);return g}),gold,r.head,sd*.04,.0,.15);
-   fx(gc('ifEar',()=>new THREE.TorusGeometry(.022,.006,4,10)),gold,r.head,sd*.15,.08,0,0,Math.PI/2,0)}
-  fx(gc('ifJaw2',()=>{const g=new THREE.SphereGeometry(.11,8,5,0,Math.PI*2,Math.PI/2,Math.PI/2);g.scale(1,.5,1.1);return g}),obsD,r.head,0,.04,.04);
-  fx(gc('ifMouth',()=>new THREE.BoxGeometry(.1,.012,.02)),lava,r.head,0,.03,.14);
-  for(const sd of ['L','R']){const s1=sd==='L'?1:-1;
-   fx(gc('ifUpArm',()=>{const g=new THREE.SphereGeometry(.1,8,6);g.scale(1,1.7,1);g.translate(0,-.14,0);return g}),obs,r['arm'+sd]);
-   fx(gc('ifFore2',()=>{const g=new THREE.CylinderGeometry(.075,.09,.3,8);g.translate(0,-.15,0);return g}),obsD,r['fore'+sd]);
-   /* 腕の筋肉：力こぶと二の腕の裏、肘の下で膨らむ前腕。溶岩のひびが筋に沿って走る */
-   fx(gc('ifBicep',()=>{const g=new THREE.SphereGeometry(.075,8,6);g.scale(1,1.5,1);return g}),obs,r['arm'+sd],0,-.17,.055);
-   fx(gc('ifTricep',()=>{const g=new THREE.SphereGeometry(.07,8,6);g.scale(1,1.6,.9);return g}),obsD,r['arm'+sd],0,-.15,-.055);
-   fx(gc('ifForeM',()=>{const g=new THREE.SphereGeometry(.085,8,6);g.scale(1,1.2,1);return g}),obs,r['fore'+sd],0,-.05,.01);
-   fx(ttube('ifSeamA',[[.02,-.04,.08],[.05,-.16,.085],[.02,-.27,.07]],.007,.003,10,4),lava,r['arm'+sd]);
-   fx(gc('ifCuff',()=>lathe([[.1,0],[.11,-.04],[.11,-.12],[.1,-.16]],12)),gold,r['fore'+sd],0,-.1,0);
-   for(let k=0;k<4;k++){const a=k/4*Math.PI*2;fx(gc('ifCuffGem',()=>new THREE.OctahedronGeometry(.018,0)),lava,r['fore'+sd],Math.sin(a)*.112,-.18,Math.cos(a)*.112)}
-   for(let k=0;k<3;k++){const l=fx(gc('ifLink',()=>new THREE.TorusGeometry(.024,.008,4,8)),gold,r['fore'+sd],s1*.1,-.28-k*.04,.02);l.rotation.set(0,k%2?Math.PI/2:0,s1*.2)}
-   const fi=fx(gc('ifFist2',()=>{const g=new THREE.SphereGeometry(.1,8,6);g.scale(1,.9,1.1);return g}),obs,r['hand'+sd],0,-.07,0);
-   for(let k=0;k<4;k++)fx(gc('ifKnuckle',()=>new THREE.SphereGeometry(.026,5,4)),obsD,r['hand'+sd],(k-1.5)*.04,-.13,.06);
-   fx(gc('ifFistG',()=>new THREE.IcosahedronGeometry(.07,0)),lava,r['hand'+sd],0,-.09,.08);
-   /* 剣は持たず、拳そのものが燃える：拳を包む炎と、後ろへたなびく火 */
-   for(let k=0;k<6;k++){const a=k/6*Math.PI*2;IF.flick.push(fx(gc('ifFistFl'+(k%2),()=>{const g=new THREE.ConeGeometry(k%2?.045:.06,k%2?.2:.28,5);g.translate(0,k%2?.1:.14,0);return g}),k%2?fMid:fIn,r['hand'+sd],Math.sin(a)*.07,-.08,Math.cos(a)*.07,Math.cos(a)*.5+.3,0,-Math.sin(a)*.5))}
-   IF.flick.push(fx(gc('ifFistCore',()=>new THREE.IcosahedronGeometry(.12,1)),fMid,r['hand'+sd],0,-.08,.02))}
-  // 腰から下：螺旋を描いて先細る炎の帯
-  for(let k=0;k<5;k++){const ph=k/5*Math.PI*2,P_=[];for(let i=0;i<=10;i++){const t=i/10,a=ph+t*4.2,rad=.36*(1-t)+.03;P_.push([Math.sin(a)*rad,-.05-t*1.0,Math.cos(a)*rad])}
-   IF.flick.push(fx(ttube('ifRibbon'+k,P_,.09,.012,30,5),k%2?fMid:fIn,IF.tail))}
-  // 前腕に浮かぶ封印の紋、二の腕の金環、鼻輪、腰の宝石の鎖、肩から立つ黒い陽炎
-  for(const sd of ['L','R']){for(let k=0;k<6;k++){const a=k/6*Math.PI*2;fx(gc('ifSigil',()=>new THREE.BoxGeometry(.006,.04,.004)),lava,r['fore'+sd],Math.sin(a)*.086,-.06,Math.cos(a)*.086,0,a,(k%2?.5:-.5))}
-   fx(gc('ifArmRing',()=>new THREE.TorusGeometry(.105,.014,5,16).rotateX(Math.PI/2)),gold,r['arm'+sd],0,-.08,0);fx(gc('ifArmRing2',()=>new THREE.TorusGeometry(.1,.008,4,16).rotateX(Math.PI/2)),gold,r['arm'+sd],0,-.11,0)}
-  fx(gc('ifNoseRing',()=>new THREE.TorusGeometry(.018,.005,4,10)),gold,r.head,0,.1,.165);
-  {const P_=[];for(let i=0;i<=16;i++){const a=-1.4+i/16*2.8;P_.push([Math.sin(a)*.2,.03-Math.cos(a)*.06+.06,Math.cos(a)*.18])}fx(ttube('ifSash',P_,.012,.012,32,4),gold,r.spine);for(let k=0;k<3;k++)fx(gc('ifSashGem',()=>new THREE.OctahedronGeometry(.022,0)),lava,r.spine,(k-1)*.07,.02-Math.abs(k-1)*.01,.19)}
-  for(const sd of [-1,1])for(let k=0;k<3;k++)IF.flick.push(fx(ttube('ifHeat'+k,[[0,0,0],[.02*(k-1),.12,0],[-.02*(k-1),.25,.01],[.01,.38,0]],.025,.003,10,4),fOut,r.spine,sd*(.28+k*.02),.58,-.02))
+  for(let k=0;k<6;k++){const nx=grp(nk,0,.18,0);nx.rotation.x=.15;X.neck.push(nx);nk=nx}
+  const hg=grp(nk,0,.1,0);hg.rotation.x=-1.25;hg.scale.setScalar(1.3);X.dHead=hg;X.jaw=grp(hg,0,-.1,.06);X.swirl=grp(r.root,0,0,0);
  }
  const recolor=[m.body,m.arm,m.leg,m.hood,m.cloak,m.skin,m.foot,m.leather].map(mt=>({mt,c:mt.color.clone()}));
  const lantern=new THREE.PointLight(0xffb070,22,13,1.3);lantern.position.set(.2,2.3,.4);r.root.add(lantern);
@@ -1752,71 +1594,8 @@ function buildHero(){
   X.lgChains=[grp(r.foreR,0,-.24,.0),grp(r.foreL,0,-.24,.0)];
   X.lgSmoke=grp(r.root,0,.05,0);for(let k=0;k<8;k++){const a=k/8*Math.PI*2;lg(gc('lgSmoke',()=>{const g=new THREE.IcosahedronGeometry(.11,0);g.scale(1,.7,1);return g}),smoke,X.lgSmoke,Math.sin(a)*.42,.05+(k%3)*.04,Math.cos(a)*.42)}}
  // --- ベヒモス：大地の巨獣（ヨブ記40章） ---
- {const bh=T('bhX');
-  const hide=M(0x4e4238,{roughness:.9}),hideD=M(0x2e2620,{roughness:.95}),bellyM=M(0x7a6650,{roughness:.85}),plate=M(0x5e5a52,{roughness:1}),plateD=M(0x42403a,{roughness:1}),
-   bronze=M(0xa8743a,{metalness:.8,roughness:.3,emissive:0x4a2a00,emissiveIntensity:.5}),hornM=M(0xd8ccb0,{roughness:.45}),hornD=M(0x6a5a44,{roughness:.6}),
-   bark=M(0x4a3626,{roughness:1}),barkD=M(0x2e2216,{roughness:1}),needle=M(0x2a3a22,{roughness:.9}),reed=M(0x6a7a3a,{side:DS,roughness:.9}),
-   eye=new THREE.MeshBasicMaterial({color:0xffb040}),lava=new THREE.MeshStandardMaterial({color:0x5a2a08,emissive:0xff8a20,emissiveIntensity:1.3,flatShading:true}),nost=new THREE.MeshBasicMaterial({color:0x0a0604});
-  // 胴：盛り上がった肩、太い腰（「その力は腰にあり」）
-  bh(gc('bhTorso',()=>lathe([[0,-.12],[.3,-.12],[.38,.02],[.42,.2],[.46,.38],[.47,.48],[.38,.56],[.2,.6],[0,.61]],12)),hide,r.spine);
-  bh(gc('bhHump',()=>{const g=new THREE.SphereGeometry(.36,10,7);g.scale(1.3,.8,1);return g}),hideD,r.chest,0,.02,-.26);
-  bh(gc('bhBelly',()=>{const g=new THREE.SphereGeometry(.32,10,7);g.scale(1,1.05,.55);return g}),bellyM,r.spine,0,.2,.2);
-  for(let k=0;k<4;k++)bh(gc('bhAb',()=>new THREE.BoxGeometry(.3,.025,.05)),hideD,r.spine,0,.06+k*.09,.36-Math.abs(k-1.5)*.01);
-  // 胸の大地の割れ目（溶けた岩の光）
-  for(let k=0;k<7;k++)bh(gc('bhCrack',()=>new THREE.BoxGeometry(.018,.16,.02)),lava,r.chest,((k*31)%10/10-.5)*.5,-.05+((k*17)%10)/40,.34,0,0,((k*53)%10/10-.5)*1.6);
-  // 背中の岩の甲羅（列になって並ぶ）
-  for(let row=0;row<3;row++)for(let k=0;k<5;k++){const x=(k-2)*.15,z=-.4-row*.1,y=.18-row*.13+Math.cos((k-2)*.6)*.08;
-   const pm=bh(gc('bhPlate'+((row+k)%3),()=>{const g=new THREE.DodecahedronGeometry(.1+((row+k)%3)*.02,0);g.scale(1.1,.55,1);return g}),(row+k)%2?plate:plateD,row<2?r.chest:r.spine,x,row<2?y:y+.45,z,-.5,k,(k-2)*.25)}
-  // 背の岩に生えた苔と草、ひびから漏れる熱
-  {const moss=M(0x3a4a22,{roughness:1}),grass=M(0x5a6a2a,{roughness:.9,side:DS});
-   for(let k=0;k<12;k++){const a=(k-5.5)*.24,x=Math.sin(a)*.42,z=-.42-Math.cos(a)*.06,y=.08+Math.cos(a)*.1;
-    bh(gc('bhMoss',()=>{const g=new THREE.IcosahedronGeometry(.06,0);g.scale(1.4,.4,1.2);return g}),moss,r.chest,x,y,z,0,k,0);
-    if(k%2)for(let b=0;b<3;b++)bh(gc('bhBlade',()=>{const g=new THREE.ConeGeometry(.012,.14,3);g.translate(0,.07,0);return g}),grass,r.chest,x+(b-1)*.02,y+.02,z,(b-1)*.25,0,(b-1)*.3)}
-   [[[-.1,.3,.33],[-.04,.2,.36],[-.08,.08,.35],[0,-.04,.34]],[[.14,.28,.31],[.08,.16,.35],[.12,.04,.33]],[[.24,.1,.24],[.28,-.02,.18]]].forEach((pts,k)=>bh(ttube('bhLava'+k,pts,.012,.004,12,4),lava,r.chest))}
-  // 皮を突き破る青銅の骨（「その骨は青銅の管」）
-  for(const sd of [-1,1]){for(let k=0;k<2;k++)bh(gc('bhBone',()=>{const g=new THREE.CylinderGeometry(.025,.045,.26,6);g.translate(0,.13,0);return g}),bronze,r.chest,sd*(.2+k*.1),.2-k*.06,-.42,-1.1,0,-sd*(.35+k*.3));
-   bh(gc('bhElbowB',()=>{const g=new THREE.ConeGeometry(.035,.18,5);g.translate(0,.09,0);return g}),bronze,r['fore'+(sd<0?'R':'L')],0,0,-.1,-2.3,0,0)}
-  for(let k=0;k<4;k++)bh(gc('bhSpine',()=>{const g=new THREE.ConeGeometry(.035,.2,5);g.translate(0,.1,0);return g}),bronze,r.spine,0,.45-k*.13,-.38,-1.3,0,0);
-  // 杉のように太くしなる尾（「その尾は杉のように」）、樹皮と小枝と葉
-  {const tp=[[0,.0,-.38],[0,-.15,-.6],[0,-.35,-.82],[.05,-.55,-.95],[.12,-.75,-1.0]];bh(ttube('bhTail',tp,.14,.04,24,8),bark,r.spine);
-   const cv=new THREE.CatmullRomCurve3(tp.map(q=>new V(...q)));for(let k=1;k<8;k++){const t=k/8,p=cv.getPointAt(t),rad=.14-.1*t;bh(gc('bhBarkR',()=>new THREE.TorusGeometry(1,.15,4,10)),barkD,r.spine,p.x,p.y,p.z).userData.base.setScalar(rad*1.02);
-    if(k%2){const tw=bh(ttube('bhTwig',[[0,0,0],[.06,.05,0],[.12,.07,.02]],.012,.004,6,4),barkD,r.spine,p.x+rad*.8,p.y,p.z,0,k,.3);for(let n=0;n<5;n++)bh(gc('bhNeedle',()=>new THREE.ConeGeometry(.01,.06,3)),needle,r.spine,p.x+rad*.8+.1+n*.006,p.y+.06,p.z+(n-2)*.012,0,0,-.4)}}}
-  // 鼻輪と、角に巻かれた青銅の帯、脚にこびりついた泥と葦
-  {const hd2=r.head;bh(gc('bhNoseRing',()=>new THREE.TorusGeometry(.05,.01,5,12)),bronze,hd2,0,-.21,.78,Math.PI/2,0,0);
-   const mud=M(0x2e2418,{roughness:1});for(const sd of ['L','R']){for(let k=0;k<5;k++)bh(gc('bhMud',()=>{const g=new THREE.IcosahedronGeometry(.05,0);g.scale(1.2,.5,1);return g}),mud,r['shin'+sd],Math.sin(k*1.3)*.1,-.3+k*.04,Math.cos(k*1.3)*.1,0,k,0);
-    for(let k=0;k<3;k++)bh(gc('bhReedLeg',()=>{const g=new THREE.PlaneGeometry(.03,.22);g.translate(0,.11,0);return g}),reed,r['shin'+sd],(k-1)*.05,-.38,.1,(k-1)*.3,0,(k-1)*.3)}}
-  // 頭：低く突き出した頭、重い眉、広がる鼻、牙と前へ反る角
-  const hd=grp(r.head,0,-.16,.3);hd.rotation.x=.15;hd.scale.setScalar(1.25);
-  bh(gc('bhSkull',()=>{const g=new THREE.SphereGeometry(.2,9,7);g.scale(1.15,.85,1.1);return g}),hide,hd,0,.05,0);
-  bh(gc('bhBrow',()=>{const g=new THREE.BoxGeometry(.38,.07,.12);return g}),hideD,hd,0,.12,.13,-.2,0,0);
-  bh(gc('bhMuzzle',()=>{const g=new THREE.SphereGeometry(.16,9,6);g.scale(1.1,.75,1.05);return g}),bellyM,hd,0,-.04,.24);
-  bh(gc('bhJaw',()=>{const g=new THREE.BoxGeometry(.26,.07,.26);g.translate(0,0,.1);return g}),hideD,hd,0,-.13,.12);
-  for(const sd of [-1,1]){bh(gc('bhNostril',()=>{const g=new THREE.SphereGeometry(.028,5,4);g.scale(1,.6,.5);return g}),nost,hd,sd*.065,-.02,.39);
-   bh(gc('bhEye',()=>new THREE.SphereGeometry(.026,5,4)),eye,hd,sd*.13,.09,.2);
-   bh(gc('bhTusk',()=>{const g=new THREE.ConeGeometry(.025,.17,5);g.translate(0,.085,0);return g}),hornM,hd,sd*.11,-.12,.27,-.5,0,-sd*.25);
-   bh(gc('bhEar',()=>{const g=new THREE.ConeGeometry(.05,.14,4);g.scale(1,1,.4);return g}),hideD,hd,sd*.22,.06,-.04,0,0,-sd*1.6);
-   // 牛のように横へ張り出し、前へ反る角（根元・中・先の三段）
-   bh(ttube(sd<0?'bhHornR':'bhHornL',[[0,0,0],[sd*.14,.02,0],[sd*.3,.06,.04],[sd*.4,.16,.12],[sd*.38,.28,.24],[sd*.3,.32,.32]],.07,.008,28,8),hornM,hd,sd*.15,.12,.02);
-   for(let k=0;k<4;k++)bh(gc('bhHornRidge',()=>new THREE.TorusGeometry(.06,.012,4,12)),hornD,hd,sd*(.19+k*.045),.125+k*.006,.025+k*.004,0,Math.PI/2,0).userData.base.setScalar(1-k*.15)}
-  // 腕と脚（「その脚は鉄の棒」）
-  for(const sd of ['L','R']){
-   bh(gc('bhArm',()=>limb(.13,.11,.32,8)),hide,r['arm'+sd]);bh(gc('bhArmMus',()=>{const g=new THREE.SphereGeometry(.13,7,5);g.scale(1,1.3,1);g.translate(0,-.1,0);return g}),hideD,r['arm'+sd]);
-   bh(gc('bhFore',()=>limb(.12,.1,.3,8)),hideD,r['fore'+sd]);
-   const fist=grp(r['hand'+sd],0,-.06,0);bh(gc('bhFist2',()=>lathe([[.11,.06],[.14,0],[.155,-.08],[.16,-.12]],12)),hideD,fist);
-   for(let k=0;k<2;k++){bh(gc('bhHoof',()=>{const g=new THREE.SphereGeometry(.09,9,6,0,Math.PI*2,0,Math.PI*.55);g.scale(.75,.9,1.1);g.rotateX(Math.PI);return g}),hornD,fist,(k-.5)*.13,-.12,.03);bh(gc('bhHoofRim',()=>new THREE.TorusGeometry(.07,.012,4,10).rotateX(Math.PI/2)),bronze,fist,(k-.5)*.13,-.12,.03)}
-   bh(gc('bhThigh',()=>limb(.16,.13,.42,8)),hide,r['thigh'+sd]);bh(gc('bhThighMus',()=>{const g=new THREE.SphereGeometry(.16,7,5);g.scale(1,1.4,1);g.translate(0,-.15,0);return g}),hide,r['thigh'+sd]);
-   bh(gc('bhShin',()=>limb(.13,.15,.4,8)),hideD,r['shin'+sd]);
-   for(const x of [-.06,.06])bh(gc('bhHoof',()=>{const g=new THREE.CylinderGeometry(.075,.09,.12,6);return g}),plateD,r['shin'+sd],x,-.42,.03)}
-  // 背の葦（ヨブ記「葦の茂みに伏す」）
-  // 杉のような尾（「その尾は杉の木のように」）
-  X.bhTail=grp(r.hips,0,.05,-.22);X.bhTail.rotation.x=-.45;
-  const segs=[[.14,.12,.4],[.12,.09,.4],[.09,.055,.4],[.055,.02,.35]];let par=X.bhTail;X.bhSeg=[];
-  segs.forEach(([a,b,l],k)=>{const sg=grp(par,0,0,k?-segs[k-1][2]:0);bh(gc('bhTail'+k,()=>{const g=new THREE.CylinderGeometry(b,a,l,7);g.translate(0,-l/2,0);g.rotateX(Math.PI/2);return g}),k%2?barkD:bark,sg);
-   bh(gc('bhRing'+k,()=>new THREE.TorusGeometry(a*.95,.012,4,10)),barkD,sg,0,0,-l*.5);
-   if(k>0)for(let n=0;n<2;n++){const br=grp(sg,(n?1:-1)*b,.02,-l*.4);br.rotation.set(0,0,(n?-1:1)*.9);bh(gc('bhBranch',()=>{const g=new THREE.CylinderGeometry(.008,.015,.2,4);g.translate(0,.1,0);return g}),bark,br);
-    bh(gc('bhNeedle',()=>{const g=new THREE.ConeGeometry(.06,.14,5);g.translate(0,.2,0);return g}),needle,br)}
-   X.bhSeg.push(sg);par=sg});
- }
+ {/* 体は beheModel() が付ける。ここでは揺れる尾の関節だけを作る */
+  X.bhTail=grp(r.hips,0,.05,-.22);X.bhTail.rotation.x=-.45;X.bhSeg=[];let par=X.bhTail;for(let k=0;k<4;k++){const sg=grp(par,0,0,k?-.4:0);X.bhSeg.push(sg);par=sg}}
  charFinish(r,new Set(dp),true);heroModel(r,human,m,recolor);{/* 胸と腹に切り分けた革帯・留め具も、悪魔の姿では隠す */const st=[r.chest,r.spine].flatMap(b=>b.children).filter(o=>o.isMesh&&o.visible&&!o.userData.retired&&!human.includes(o)&&!dp.includes(o)&&o.material.isMeshStandardMaterial&&!o.material.transparent);human.push(...st)}ifritModel(r,dp,IF);leviModel(r,dp,X);beheModel(r,dp,X);zizModel(r,dp,X);chronoModel(r,dp,X,sword);lokiModel(r,dp,X);legionModel(r,dp,X,sword);scene.add(r.root);return {r,m,eyeM,sword,swBase,runeM,gemM,swX,dp,aura,recolor,df:0,lantern,dm,glow,ringG,gearG,handG,flames,IF,LV,cloakM,human,X};
 }
 const HERO=buildHero();
@@ -4620,7 +4399,17 @@ function meleeHit(range,arc,dmg,o){let n=0;for(const e of enemies){if(e.st==='de
   if(dpOn('ifrit')&&e.burnT>0&&(!e.boomT||G.time-e.boomT>.6)){e.boomT=G.time;burst(e.pos.clone().setY(1),0xff8a2a,24,6,4,.6);SFX.heavy();addFire(e.pos.x,e.pos.z,2,0,2.5,20,0);for(const o2 of enemiesNear(12))if(o2!==e&&o2.pos.distanceTo(e.pos)<2.6+o2.rad)hitEnemy(o2,22*G.power,{stagger:true,demon:true})}}
  if(!(o&&o.noEcho))onSwing(range,arc,dmg);return n}
 /* 武器ごとの性格：速さ（攻撃の回転）・威力・届く距離・振り幅 */
-const WPNS={sword:{n:'剣',spd:1,dmg:1,reach:1,arc:1},fist:{n:'炎の拳',spd:1.15,dmg:.72,reach:.95,arc:1.15},cleaver:{n:'大鉈',spd:.85,dmg:1.3,reach:1,arc:1.25},hammer:{n:'砂時計の鎚',spd:.7,dmg:1.65,reach:1.3,arc:1.3},spear:{n:'宿木の槍',spd:.95,dmg:.95,reach:1.4,arc:.55}};
+const WPNS={sword:{n:'剣',spd:1,dmg:1,reach:1,arc:1},fist:{n:'炎の拳',spd:1.15,dmg:.72,reach:.95,arc:1.15},cleaver:{n:'大鉈',spd:.85,dmg:1.48,reach:1,arc:1.25},hammer:{n:'砂時計の鎚',spd:.7,dmg:2,reach:1.3,arc:1.3},spear:{n:'宿木の槍',spd:.95,dmg:.95,reach:1.4,arc:.55}};
+/* 重い武器は、当たる瞬間と振り終わりが遅い：[当たる時刻, 終わる時刻] を一・二・三の太刀の順に */
+const WTIME={hammer:[[.165,.4],[.165,.4],[.245,.58]],cleaver:[[.15,.38],[.15,.38],[.225,.54]]};
+function heavyW(){const w=wpn();return w===WPNS.hammer?'hammer':w===WPNS.cleaver?'cleaver':null}
+function atkTime(c){const h=heavyW();return h&&!(c===3&&knows('spin'))?WTIME[h][c-1]:c===3?[.18,.46]:[.12,.34]}
+/* 重い一撃が当たった瞬間：床の揺れ、土煙、低い音。鎚は砂と時の輪、大鉈は床を削る火花と赤い飛沫 */
+function heavyFx(h,c){const q=P.pos.clone().add(new V(Math.sin(P.face)*2.3*fsc()*.7,.12,Math.cos(P.face)*2.3*fsc()*.7)),big=c>=3;
+ if(h==='hammer'){tone(big?46:62,big?.55:.28,'sine',big?.22:.12,26);noise(big?.45:.2,big?.28:.13,big?320:480,1,'lowpass');if(big)tone(740,1.1,'triangle',.03,735);
+  gRing(q,big?.6:.35,0xffe08a,big?.55:.35,big?3.6:1.9);burst(q,0xe8c070,big?20:8,big?4:2.5,2.6,.6);if(big){fxShock(q,0xd8b060,3.4,.45);burst(q,0x6a5a48,12,4.5,3,.6)}G.shake=Math.max(G.shake||0,big?.42:.16);G.hitstop=Math.max(G.hitstop||0,big?.085:.045)}
+ else{tone(big?58:90,big?.35:.16,'sawtooth',big?.09:.05,34);noise(big?.3:.14,big?.26:.15,big?700:1400,1.1,'bandpass');
+  if(c!==2){burst(q,0xffc890,big?14:7,4,2.4,.22);burst(q,0x5a4a44,big?14:6,3.2,2.6,.5);gRing(q,.35,0xff7a9a,big?.45:.28,big?2.8:1.4)}if(big)fxShock(q,0x8a0a2a,2.6,.4);G.shake=Math.max(G.shake||0,big?.34:.13);G.hitstop=Math.max(G.hitstop||0,big?.07:.035)}}
 function wpn(){if(!(G.releaseT>0&&HERO.df>.45))return WPNS.sword;return WPNS[{ifrit:'fist',legion:'cleaver',time:'hammer',gamble:'spear'}[G.demon]]||WPNS.sword}
 function doSwing(n){SFX.swing(n);let mult=1;const W=wpn();
  const gb=G.demon==='gamble';if(gb)mult*=1+(G.streak||0)*.15;let hn;
@@ -5883,9 +5672,9 @@ function animForms(H_,t){const X=H_.X;if(X.tmG)tmAnim(H_,t);if(H_===HERO)updSkil
    o.w.rotation.set(-.12-(1-S)*.2+(zm==='x'?sk*.5:0)-(zm==='b'?sk*.35:0),o.sd*(-1.05+S*.8+(zm==='y'||zm==='b'?sk*1.3:0)),o.sd*(.05+fl*(.12+S*.28)*(act?.25:1)*(1-fd)+(1-S)*.35+(isPv?0:(G.zzRaise||0))*RS));o.hd.rotation.set(0,o.sd*-(1-S)*1.6,o.sd*(fl2*S*.25*(act?.4:1)-(1-S)*.2));
    if(fd>0){/* バレルロール：翼を後ろへ流して体に沿わせる */const w=o.w.rotation,h=o.hd.rotation,L=(a,b)=>a+(b-a)*fd;w.set(L(w.x,ZF[0]),L(w.y,o.sd*ZF[1]),L(w.z,o.sd*ZF[2]));h.set(L(h.x,ZF[3]),L(h.y,o.sd*ZF[4]),L(h.z,o.sd*ZF[5]))}});
   X.zzTail.rotation.y=Math.sin(t*1.1)*.1;X.zzTail.rotation.x=.95+Math.sin(t*sp)*.05*S}
- if(X.lgArms&&(typeof pv!=='undefined'&&H_===pv.hero?pv.D===DEMONS.legion:G.demon==='legion')){const isP=H_!==HERO,ct=!isP&&P.st==='cast'?1:0;X.lgRe=(X.lgRe||0)+(ct-(X.lgRe||0))*(ct?.3:.08);const R_=X.lgRe;
+ if(X.lgArms&&(typeof pv!=='undefined'&&H_===pv.hero?pv.D===DEMONS.legion:G.demon==='legion')){const isP=H_!==HERO,ct=!isP&&P.st==='cast'?1:0;X.lgRe=(X.lgRe||0)+(ct-(X.lgRe||0))*(ct?.3:.08);const R_=X.lgRe,hv=!isP&&((P.st==='attack'&&P.combo===3)||P.st==='heavy'),h0=hv?(P.st==='heavy'?.14:atkTime(3)[0]):0,sw_=hv?(P.t<h0-.04?-1:P.t<h0+.14?1:0):0;X.lgSw=(X.lgSw||0)+(sw_-(X.lgSw||0))*(sw_>0?.5:sw_<0?.22:.1);
   /* 余分な腕はゆっくり探るように動く。技を使うと、縫い糸を引きのばして長く伸びる */
-  for(const a of X.lgArms){const w=Math.sin(t*a.sp+a.ph);a.g.quaternion.copy(a.q0);a.g.rotateX(w*.13-(!isP?(G.lgShrink||0)*.8:0));a.g.rotateZ(Math.sin(t*a.sp*.6+a.ph)*.07);a.g.scale.set(a.sc,a.sc*(1+R_*.65),a.sc);a.fo.rotation.x=a.bend*(1-R_*.75)+Math.sin(t*a.sp*1.2+a.ph)*.16}
+  for(const a of X.lgArms){const w=Math.sin(t*a.sp+a.ph);a.g.quaternion.copy(a.q0);a.g.rotateX(w*.13-(!isP?(G.lgShrink||0)*.8:0)+X.lgSw*-.45);a.g.rotateZ(Math.sin(t*a.sp*.6+a.ph)*.07);a.g.scale.set(a.sc,a.sc*(1+R_*.65),a.sc);a.fo.rotation.x=a.bend*(1-R_*.75)+Math.sin(t*a.sp*1.2+a.ph)*.16}
   /* 縫い目の目は、ばらばらの間合いで瞬きする */
   for(const e of X.lgEyes){const q=(t+e.ph)%e.T;e.g.scale.y=q<.16?Math.max(.06,Math.abs(q/.08-1)):1}
   X.lgSmoke.rotation.y=t*.35;X.lgSmoke.children.forEach((c,i)=>c.position.y=.05+Math.abs(Math.sin(t*.8+i))*.08);X.lgChains.forEach((c,i)=>c.rotation.z=Math.sin(t*1.7+i*2)*.2)}
@@ -5943,9 +5732,9 @@ function updatePlayer(dt){
    else if(D.dodge&&p.dodgeCd<=0)startDodge();
    else if(D.parry)setSt('parry');
    break;
-  case 'attack':{const dur=p.combo===3?.46:.34,hitAt=p.combo===3?.18:.12;
+  case 'attack':{const [hitAt,dur]=atkTime(p.combo),hw_=heavyW();
    if(p.t<hitAt)moveDir(p,p.face,3*spd,dt);
-   if(!p.hitDone&&p.t>=hitAt){p.hitDone=true;doSwing(p.combo);if(p.combo===3&&!knows('spin')){/* 叩き割りの着地：土煙と小さな揺れ */const q=p.pos.clone().add(new V(Math.sin(p.face)*1.5,.1,Math.cos(p.face)*1.5));burst(q,0xb8ab90,12,3.5,2.5,.5);gRing(q,.4,0xe8dcc0,.3,2.2);G.shake=Math.max(G.shake||0,.18)}}
+   if(!p.hitDone&&p.t>=hitAt){p.hitDone=true;doSwing(p.combo);if(hw_&&!(p.combo===3&&knows('spin')))heavyFx(hw_,p.combo);if(p.combo===3&&!knows('spin')){/* 叩き割りの着地：土煙と小さな揺れ */const q=p.pos.clone().add(new V(Math.sin(p.face)*1.5,.1,Math.cos(p.face)*1.5));burst(q,0xb8ab90,12,3.5,2.5,.5);gRing(q,.4,0xe8dcc0,.3,2.2);G.shake=Math.max(G.shake||0,.18)}}
    if(D.atk&&finTarget()){startFinish(finTarget());break}
    if(D.atk&&p.t>.08)p.queued=true;
    if(D.dodge&&p.t>hitAt&&p.dodgeCd<=0){if(startDodge())break}
@@ -5958,7 +5747,7 @@ function updatePlayer(dt){
    if(D.dodge&&p.dodgeCd<=0)startDodge();
    break;
   case 'heavy':
-   if(!p.hitDone&&p.t>=.14){p.hitDone=true;SFX.heavy();{const W=wpn();meleeHit(3.2*W.reach,1.4*W.arc,75*rel()*W.dmg,{guardBreak:true,stagger:true});}lgEcho('heavy',75*rel());if(G.demon==='behemoth'){const q=G.quake||0;later(.05,()=>bhCrack(2.4+q/50,(20+q*.3)*G.power*rel()));G.quake=q*.5}G.shake=.35;burst(P.pos.clone().add(new V(Math.sin(p.face)*1.8,1,Math.cos(p.face)*1.8)),0xe8e0c8,14,6,3,.5);if(G.releaseT>0&&G.demon==='shadow')spawnBlade(p.face,30*G.power,1)}
+   if(!p.hitDone&&p.t>=.14){p.hitDone=true;SFX.heavy();{const W=wpn();meleeHit(3.2*W.reach,1.4*W.arc,75*rel()*W.dmg,{guardBreak:true,stagger:true});}lgEcho('heavy',75*rel());{const h_=heavyW();if(h_)heavyFx(h_,4)}if(G.demon==='behemoth'){const q=G.quake||0;later(.05,()=>bhCrack(2.4+q/50,(20+q*.3)*G.power*rel()));G.quake=q*.5}G.shake=.35;burst(P.pos.clone().add(new V(Math.sin(p.face)*1.8,1,Math.cos(p.face)*1.8)),0xe8e0c8,14,6,3,.5);if(G.releaseT>0&&G.demon==='shadow')spawnBlade(p.face,30*G.power,1)}
    if(p.t>=.5)setSt('idle');break;
   case 'dodge':
    {const dd=p.dodgeKind==='roll'?.48:.36,dm=p.dodgeMul||1;moveDir(p,p.dodgeDir,12.5*spd*(1-Math.min(1,p.t/(dd*dm))*.5)*(.36/dd),dt)}
@@ -6571,7 +6360,7 @@ function arc3(P0,P1,P2,maxL){const quad=()=>{const Q=new V().copy(P1).multiplySc
  const e1=new V().subVectors(P0,c),r=e1.length();if(r>12)return quad();e1.multiplyScalar(1/r);const n=w.clone().normalize(),e2=new V().crossVectors(n,e1);
  const d=new V().subVectors(P2,c);let th=Math.atan2(d.dot(e2),d.dot(e1));if(th<0)th+=Math.PI*2;if(th>Math.PI*1.6||(maxL!==undefined&&r*th>maxL*1.4+.05))return quad();/* 遠回りの弧（吹っ飛び）は使わない */
  return f=>new V().copy(c).addScaledVector(e1,r*Math.cos(f*th)).addScaledVector(e2,r*Math.sin(f*th))}
-function updateTrail(dt){const p=P,T=TRAIL,sw=HERO.sword,act=sw.visible&&(p.st==='attack'&&p.t>=(p.combo===1?.07:p.combo===2?.06:.1)&&p.t<(p.combo===3?.42:.3))||(p.st==='heavy'&&p.t<.24);/* 振りかぶり（構え）の間は描かず、刃先が頂点に着いてから描く */
+function updateTrail(dt){const p=P,T=TRAIL,sw=HERO.sword,hvy=p.st==='attack'&&!(p.combo===3&&knows('spin'))&&heavyW()?atkTime(p.combo)[0]:0,act=sw.visible&&(p.st==='attack'&&(hvy?p.t>=hvy-.055&&p.t<hvy+.12:p.t>=(p.combo===1?.07:p.combo===2?.06:.1)&&p.t<(p.combo===3?.42:.3)))||(p.st==='heavy'&&p.t<.24);/* 振りかぶり（構え）の間は描かず、刃先が頂点に着いてから描く */
  const spT=p.st==='attack'&&p.combo===3&&knows('spin');if(act)T.life=spT?.42:.22;const LF=T.life||.22;for(const q of T.pts)q.age+=dt;while(T.pts.length&&T.pts[0].age>LF)T.pts.shift();
  /* 回転斬り：刃先を追わず、体の回転に合わせて一つの円を描き、始点と終点をつなぐ */
  if(spT&&act&&p.t>=.1&&!T.ring){HERO.r.root.updateMatrixWorld(true);_tA.set(0,-.18,0);sw.localToWorld(_tA);_tB.set(0,-1.16,0);sw.localToWorld(_tB);
@@ -6749,6 +6538,49 @@ const THRUST_K=[
  [.06,eOut3,{clavR:[0,.45,0],armR:[-1.6,-.05,0],foreR:[-.02,0,0],handR:[-.05,0,0],chest:[0,.35,0],spine:[.5,.15,0],head:[-.3,-.5,0],clavL:[0,.2,0],armL:[.75,0,.5],foreL:[-.2,0,0],thighL:[-1.05,0,0],thighR:[.72,0,0],shinR:[.75,0,0],crouch:.17,lunge:.12}],
  [.2,eLin,{clavR:[0,.4,0],armR:[-1.6,-.05,0],foreR:[-.05,0,0],chest:[0,.32,0],spine:[.48,.13,0],head:[-.3,-.45,0],clavL:[0,.2,0],armL:[.7,0,.5],foreL:[-.2,0,0],thighL:[-1,0,0],thighR:[.7,0,0],shinR:[.7,0,0],crouch:.16,lunge:.1}],
  [.26,eIO3,{clavR:[0,.1,0],armR:[-1.2,0,0],foreR:[-.7,0,0],handR:[0,0,0],chest:[0,.1,0],spine:[.3,0,0],head:[0,-.1,0],clavL:[0,0,0],armL:[.2,0,.4],foreL:[-.4,0,0],thighL:[-.5,0,0],thighR:[.35,0,0],shinR:[.35,0,0],crouch:.1,lunge:.05}]];
+/* 重い武器の動き。ため→一気に加速→止まりきれず体が持っていかれる→引き起こす、の順
+   鎚：体ごと大きくねじって振る。大鉈：叩きつけて食い込ませ、床から引きはがすように切り返す */
+const LG_=(a,b,c,d)=>({thighL:[a,0,0],thighR:[b,0,0],shinL:[c,0,0],shinR:[d,0,0]});
+const HV_K={hammer:[
+ [[0,eOut3,{armR:[-.8,-.5,0],foreR:[-.6,0,0],handR:[.1,0,0],spine:[.06,-.2,0],chest:[0,-.1,0],head:[0,.3,0],armL:[-.3,0,.3],foreL:[-.6,0,0],hips:[0,0,0],crouch:.05,lunge:0}],
+  [.1,eOut3,{clavR:[0,-.35,-.1],armR:[-.75,-1.3,-.25],foreR:[-.35,0,0],handR:[.35,0,0],spine:[.1,-.85,-.08],chest:[0,-.4,0],head:[0,.98,0],clavL:[0,-.1,0],armL:[-.75,.15,.5],foreL:[-.9,0,0],hips:[0,-.25,0],...LG_(-.35,.35,.1,.35),crouch:.16,lunge:-.14}],
+  [.165,eIn3,{clavR:[0,.4,.05],armR:[-1.5,-.12,0],foreR:[0,0,0],handR:[-.05,0,0],spine:[.24,.08,.04],chest:[0,.06,0],head:[-.05,-.12,0],clavL:[0,.1,0],armL:[.1,0,.85],foreL:[-.4,0,0],hips:[0,.05,0],...LG_(-.8,.5,.1,.5),crouch:.2,lunge:.3}],
+  [.26,eOut3,{clavR:[0,.4,0],armR:[-1.25,1.15,0],foreR:[-.15,0,0],handR:[-.25,0,0],spine:[.32,.9,.12],chest:[0,.48,0],head:[0,-1,0],clavL:[0,.2,0],armL:[.45,0,.85],foreL:[-.45,0,0],hips:[0,.3,0],...LG_(-.85,.55,.15,.6),crouch:.22,lunge:.4}],
+  [.4,eIO3,{clavR:[0,.2,0],armR:[-.6,1.15,0],foreR:[-.3,0,0],handR:[.1,0,0],spine:[.26,.7,.1],chest:[0,.3,0],head:[0,-.7,0],clavL:[0,0,0],armL:[0,0,.4],foreL:[-.5,0,0],hips:[0,.1,0],...LG_(-.5,.3,.1,.3),crouch:.14,lunge:.16}]],
+ [[0,eOut3,{armR:[-.6,1.15,0],foreR:[-.3,0,0],handR:[.1,0,0],spine:[.26,.7,.1],chest:[0,.3,0],head:[0,-.7,0],armL:[0,0,.4],foreL:[-.5,0,0],hips:[0,.1,0],crouch:.14,lunge:.1}],
+  [.1,eOut3,{clavR:[0,.35,.12],armR:[-.42,1.35,0],foreR:[-.3,0,0],handR:[.4,0,0],spine:[.46,.98,.14],chest:[0,.42,0],head:[-.22,-1.05,0],clavL:[0,.2,0],armL:[-.45,-.2,.3],foreL:[-.9,0,0],hips:[0,.3,0],...LG_(-.3,-.2,.2,.3),crouch:.26,lunge:-.04}],
+  [.165,eIn3,{clavR:[0,-.15,-.2],armR:[-1.55,.1,0],foreR:[0,0,0],handR:[-.1,0,0],spine:[.1,.05,0],chest:[0,.02,0],head:[-.05,-.05,0],clavL:[0,0,0],armL:[.2,0,.85],foreL:[-.3,0,0],hips:[0,0,0],...LG_(.45,-.75,.5,.1),crouch:.08,lunge:.28}],
+  [.26,eOut3,{clavR:[0,-.25,-.3],armR:[-2.4,-1,0],foreR:[-.35,0,0],handR:[-.35,0,0],spine:[-.2,-.8,-.1],chest:[-.08,-.42,0],head:[.12,.95,0],clavL:[0,-.1,0],armL:[.3,0,.8],foreL:[-.4,0,0],hips:[0,-.25,0],...LG_(.4,-.6,.5,.1),crouch:.02,lunge:.24}],
+  [.4,eIO3,{clavR:[0,-.1,-.25],armR:[-2.6,-.5,0],foreR:[-.9,0,0],handR:[.2,0,0],spine:[-.16,-.4,0],chest:[-.08,-.2,0],head:[.15,.5,0],clavL:[0,.05,.1],armL:[-.8,0,.4],foreL:[-.7,0,0],hips:[0,-.1,0],...LG_(.2,-.3,.2,.1),crouch:.03,lunge:.06}]],
+ [[0,eOut3,{armR:[-2.6,-.5,0],foreR:[-.9,0,0],handR:[.2,0,0],spine:[-.16,-.4,0],chest:[-.08,-.2,0],head:[.15,.5,0],armL:[-.8,0,.4],foreL:[-.7,0,0],hips:[0,0,0],crouch:.03,lunge:.04}],
+  [.14,eOut3,{clavR:[0,-.15,-.35],armR:[-2.95,-.1,0],foreR:[-1.15,0,0],handR:[.5,0,0],clavL:[0,.15,.35],armL:[-2.75,.15,0],foreL:[-.8,0,0],chest:[-.22,0,0],spine:[-.44,0,0],head:[.5,0,0],hips:[0,0,0],...LG_(-.45,.3,.2,.3),crouch:-.05,lunge:-.14}],
+  [.195,eLin,{clavR:[0,-.15,-.38],armR:[-3,-.08,0],foreR:[-1.25,0,0],handR:[.6,0,0],clavL:[0,.15,.38],armL:[-2.8,.12,0],foreL:[-.85,0,0],chest:[-.25,0,0],spine:[-.5,0,0],head:[.55,0,0],...LG_(-.6,.35,.2,.35),crouch:-.08,lunge:-.17}],
+  [.245,eIn3,{clavR:[0,.35,.15],armR:[-2.02,0,0],foreR:[0,0,0],handR:[0,0,0],clavL:[0,-.35,-.15],armL:[-.8,-.5,.1],foreL:[-.4,0,0],chest:[.32,0,0],spine:[.72,0,0],head:[-.75,0,0],...LG_(-1.05,.65,.3,.9),crouch:.38,lunge:.44}],
+  [.4,eLin,{clavR:[0,.33,.15],armR:[-1.96,0,0],foreR:[0,0,0],handR:[0,0,0],clavL:[0,-.33,-.12],armL:[-.75,-.48,.1],foreL:[-.42,0,0],chest:[.3,0,0],spine:[.68,0,0],head:[-.7,0,0],...LG_(-1,.62,.3,.85),crouch:.36,lunge:.42}],
+  [.58,eIO3,{clavR:[0,.05,0],armR:[-.6,-.1,0],foreR:[-.7,0,0],handR:[.05,0,0],clavL:[0,0,0],armL:[-.25,0,.3],foreL:[-.5,0,0],chest:[.05,0,0],spine:[.22,-.1,0],head:[-.15,0,0],...LG_(-.35,.25,.1,.25),crouch:.1,lunge:.1}]],
+ [[0,eOut3,{clavR:[0,-.15,-.35],armR:[-2.95,-.15,0],foreR:[-1.35,0,0],handR:[.6,0,0],clavL:[0,.15,.35],armL:[-2.75,.2,0],foreL:[-.9,0,0],chest:[-.25,0,0],spine:[-.35,0,0],head:[.45,0,0],...LG_(-.55,.35,.1,.5),crouch:-.04,lunge:-.12}],
+  [.07,eOut3,{clavR:[0,-.15,-.4],armR:[-3.05,-.1,0],foreR:[-1.45,0,0],handR:[.7,0,0],clavL:[0,.15,.4],armL:[-2.85,.15,0],foreL:[-.95,0,0],chest:[-.3,0,0],spine:[-.55,0,0],head:[.6,0,0],...LG_(-.75,.4,.2,.5),crouch:-.12,lunge:-.18}],
+  [.14,eIn3,{clavR:[0,.4,.15],armR:[-2.12,0,0],foreR:[0,0,0],handR:[0,0,0],clavL:[0,-.4,-.15],armL:[-.7,-.5,.1],foreL:[-.35,0,0],chest:[.35,0,0],spine:[.8,0,0],head:[-.85,0,0],...LG_(-1.15,.7,.35,1),crouch:.42,lunge:.5}],
+  [.34,eLin,{clavR:[0,.36,.14],armR:[-2.05,0,0],foreR:[0,0,0],handR:[0,0,0],clavL:[0,-.36,-.12],armL:[-.66,-.48,.1],foreL:[-.38,0,0],chest:[.33,0,0],spine:[.75,0,0],head:[-.8,0,0],...LG_(-1.1,.68,.35,.95),crouch:.4,lunge:.48}],
+  [.5,eIO3,{clavR:[0,0,0],armR:[-.5,-.05,0],foreR:[-.75,0,0],handR:[0,0,0],clavL:[0,0,0],armL:[-.1,0,.25],foreL:[-.45,0,0],chest:[.05,0,0],spine:[.22,0,0],head:[-.15,0,0],...LG_(-.35,.25,.1,.25),crouch:.1,lunge:.1}]]],
+cleaver:[
+ [[0,eOut3,{armR:[-1.3,-.5,0],foreR:[-.9,0,0],handR:[.1,0,0],spine:[0,-.2,0],chest:[0,-.1,0],head:[0,.3,0],armL:[-.3,0,.35],foreL:[-.6,0,0],hips:[0,0,0],crouch:.04,lunge:0}],
+  [.09,eOut3,{clavR:[0,-.25,-.3],armR:[-2.6,-.75,0],foreR:[-1.25,0,0],handR:[.45,0,0],spine:[-.16,-.62,-.06],chest:[-.1,-.3,0],head:[.12,.75,0],clavL:[0,-.1,0],armL:[-.6,0,.65],foreL:[-.8,0,0],hips:[0,-.15,0],...LG_(-.3,.25,.1,.3),crouch:.03,lunge:-.12}],
+  [.15,eIn3,{clavR:[0,.35,.12],armR:[-1.62,-.05,0],foreR:[0,0,0],handR:[-.05,0,0],spine:[.5,.08,.06],chest:[.15,.05,0],head:[-.4,-.1,0],clavL:[0,.1,0],armL:[.2,0,.8],foreL:[-.35,0,0],hips:[0,.04,0],...LG_(-.95,.55,.25,.7),crouch:.3,lunge:.32}],
+  [.26,eOut3,{clavR:[0,.32,.12],armR:[-1.42,.7,0],foreR:[-.03,0,0],handR:[-.05,0,0],spine:[.62,.6,.16],chest:[.16,.28,0],head:[-.45,-.7,0],clavL:[0,.15,0],armL:[.4,0,.75],foreL:[-.4,0,0],hips:[0,.18,0],...LG_(-.95,.55,.3,.7),crouch:.32,lunge:.34}],
+  [.38,eIO3,{clavR:[0,.2,.05],armR:[-1.05,.95,0],foreR:[-.15,0,0],handR:[.15,0,0],spine:[.5,.6,.12],chest:[.1,.2,0],head:[-.32,-.65,0],clavL:[0,0,0],armL:[0,0,.45],foreL:[-.5,0,0],hips:[0,.12,0],...LG_(-.65,.35,.2,.4),crouch:.22,lunge:.18}]],
+ [[0,eOut3,{armR:[-1.05,.95,0],foreR:[-.15,0,0],handR:[.15,0,0],spine:[.5,.6,.12],chest:[.1,.2,0],head:[-.32,-.65,0],armL:[0,0,.45],foreL:[-.5,0,0],hips:[0,.12,0],crouch:.22,lunge:.12}],
+  [.085,eOut3,{clavR:[0,.35,.15],armR:[-.95,1.2,0],foreR:[-.3,0,0],handR:[.4,0,0],spine:[.62,.85,.16],chest:[.12,.35,0],head:[-.4,-.95,0],clavL:[0,.15,0],armL:[-.5,-.2,.3],foreL:[-1,0,0],hips:[0,.25,0],...LG_(-.5,.1,.4,.3),crouch:.3,lunge:.02}],
+  [.15,eIn3,{clavR:[0,-.15,-.12],armR:[-1.6,.05,0],foreR:[0,0,0],handR:[-.1,0,0],spine:[.2,.05,0],chest:[.03,0,0],head:[-.1,-.03,0],clavL:[0,0,0],armL:[.25,0,.75],foreL:[-.35,0,0],hips:[0,0,0],...LG_(.4,-.75,.5,.15),crouch:.14,lunge:.28}],
+  [.25,eOut3,{clavR:[0,-.25,-.2],armR:[-1.75,-1.4,0],foreR:[-.25,0,0],handR:[-.35,0,0],spine:[-.02,-.85,-.1],chest:[0,-.45,0],head:[0,1.1,0],clavL:[0,-.2,0],armL:[.3,0,.7],foreL:[-.4,0,0],hips:[0,-.25,0],...LG_(.4,-.7,.5,.15),crouch:.14,lunge:.24}],
+  [.38,eIO3,{clavR:[0,-.1,-.2],armR:[-2.2,-.7,0],foreR:[-1,0,0],handR:[.2,0,0],spine:[-.06,-.42,0],chest:[-.05,-.2,0],head:[.08,.55,0],clavL:[0,.05,.1],armL:[-.8,0,.4],foreL:[-.7,0,0],hips:[0,-.1,0],...LG_(.2,-.3,.25,.1),crouch:.08,lunge:.06}]],
+ [[0,eOut3,{armR:[-2.2,-.7,0],foreR:[-1,0,0],handR:[.2,0,0],spine:[-.06,-.42,0],chest:[-.05,-.2,0],head:[.08,.55,0],armL:[-.8,0,.4],foreL:[-.7,0,0],hips:[0,0,0],crouch:.08,lunge:.04}],
+  [.13,eOut3,{clavR:[0,-.15,-.35],armR:[-2.95,-.05,0],foreR:[-1.35,0,0],handR:[.6,0,0],clavL:[0,.15,.35],armL:[-2.7,.15,0],foreL:[-.9,0,0],chest:[-.2,0,0],spine:[-.4,.1,0],head:[.45,-.1,0],...LG_(-.65,.3,.7,.3),crouch:-.03,lunge:-.12}],
+  [.18,eLin,{clavR:[0,-.15,-.38],armR:[-3,-.05,0],foreR:[-1.42,0,0],handR:[.68,0,0],clavL:[0,.15,.38],armL:[-2.75,.12,0],foreL:[-.95,0,0],chest:[-.24,0,0],spine:[-.46,.1,0],head:[.5,-.1,0],...LG_(-.8,.35,.8,.35),crouch:-.06,lunge:-.15}],
+  [.225,eIn3,{clavR:[0,.35,.15],armR:[-2.02,0,0],foreR:[0,0,0],handR:[0,0,0],clavL:[0,-.35,-.15],armL:[-.7,-.5,.1],foreL:[-.4,0,0],chest:[.32,0,0],spine:[.78,0,0],head:[-.8,0,0],...LG_(-1.1,.65,.35,.95),crouch:.4,lunge:.42}],
+  [.37,eLin,{clavR:[0,.33,.15],armR:[-1.95,0,0],foreR:[0,0,0],handR:[0,0,0],clavL:[0,-.33,-.12],armL:[-.66,-.48,.1],foreL:[-.42,0,0],chest:[.3,0,0],spine:[.74,0,0],head:[-.75,0,0],...LG_(-1.05,.62,.35,.9),crouch:.38,lunge:.4}],
+  [.54,eIO3,{clavR:[0,.05,0],armR:[-.6,-.1,0],foreR:[-.7,0,0],handR:[.05,0,0],clavL:[0,0,0],armL:[-.2,0,.3],foreL:[-.5,0,0],chest:[.05,0,0],spine:[.25,-.1,0],head:[-.18,0,0],...LG_(-.35,.25,.1,.25),crouch:.1,lunge:.1}]],null]};
+HV_K.cleaver[3]=HV_K.hammer[3];
 function animatePlayer(dt){
  const r=HERO.r,g=r.root,p=P,pz={};g.position.set(p.pos.x,G.airY||0,p.pos.z);g.rotation.y=p.face;g.rotation.x=0;g.rotation.z=0;
  HERO.m.blade.emissiveIntensity=0;let k=1-Math.pow(.0002,dt),crouch=0,lunge=0;if(P.clashT>0)P.clashT-=dt;r.hips.rotation.x=Math.atan2(Math.sin(r.hips.rotation.x),Math.cos(r.hips.rotation.x));
@@ -6756,10 +6588,10 @@ function animatePlayer(dt){
  const moving=(p.st==='idle'||p.st==='charge')&&mv.len>.15;
  switch(p.st){
   case 'attack':{const sp3=p.combo===3&&knows('spin');k=p.t<.04?1-Math.pow(1e-5,dt):1;
-   const S=kfPose(pz,p.t,p.combo===1?ATK_K1:p.combo===2?ATK_K2:sp3?ATK_K3S:ATK_K3);crouch=S.crouch;lunge=S.lunge;
+   const HK=heavyW(),S=kfPose(pz,p.t,HK&&!sp3?HV_K[HK][p.combo-1]:p.combo===1?ATK_K1:p.combo===2?ATK_K2:sp3?ATK_K3S:ATK_K3);crouch=S.crouch;lunge=S.lunge;
    if(sp3)g.rotation.y=p.face+Math.PI*2*eOut3(clamp((p.t-.1)/.24,0,1));break}
   case 'charge':pz.clavR=[0,-.15,-.3];pz.clavL=[0,.15,.3];pz.armR=[-2.75,-.25,0];pz.foreR=[-1.3,0,0];pz.handR=[.55,0,0];pz.armL=[-2.5,.25,0];pz.foreL=[-.9,0,0];pz.chest=[-.15,0,0];pz.spine=[-.12,0,0];pz.head=[.25,0,0];pz.thighL=[-.5,0,0];pz.thighR=[.35,0,0];pz.shinR=[.5,0,0];crouch=.08;HERO.m.blade.emissiveIntensity=Math.min(1.6,p.t*3);break;
-  case 'heavy':{k=p.t<.03?1-Math.pow(1e-5,dt):1;const S=kfPose(pz,p.t,HEAVY_K);crouch=S.crouch;lunge=S.lunge;break}
+  case 'heavy':{k=p.t<.03?1-Math.pow(1e-5,dt):1;const HK=heavyW(),S=kfPose(pz,p.t,HK?HV_K[HK][3]:HEAVY_K);crouch=S.crouch;lunge=S.lunge;break}
   case 'dodge':{const q=clamp(p.t/((p.dodgeKind==='roll'?.48:.36)*(p.dodgeMul||1)),0,1),s=Math.sin(q*Math.PI);k=1;
    if(p.dodgeKind==='back'){/* 後ろへ跳ぶ：膝を抱えて軽く浮く */pz.spine=[.35*s,0,0];pz.head=[-.2*s,0,0];pz.thighL=[-.9*s,0,0];pz.thighR=[-.5*s,0,0];pz.shinL=[1.3*s,0,0];pz.shinR=[.9*s,0,0];pz.armL=[-.7*s,0,.6*s];pz.armR=[-.9*s,0,-.4*s];crouch=-.2*s}
    else if(p.dodgeKind==='side'){/* 横へ跳ぶ：跳ぶ側へ体を傾け、反対の腕で釣り合いを取る */const d=p.dodgeSide;pz.hips=[0,0,-d*.45*s];pz.spine=[.25*s,0,d*.35*s];pz.head=[0,0,-d*.3*s];pz.thighL=[-.5*s,0,(d>0?.7:.1)*s];pz.thighR=[-.5*s,0,(d<0?-.7:-.1)*s];pz.shinL=pz.shinR=[.9*s,0,0];pz.armL=[-.5*s,0,(d>0?.3:1.1)*s];pz.armR=[-.5*s,0,(d<0?-.3:-1.1)*s];crouch=.3*s}
@@ -7074,7 +6906,7 @@ G.zone=Math.floor(Math.random()*4);buildLevel();setDemonLook();
 let last=performance.now();
 function frame(now){
  requestAnimationFrame(frame);
- let dt=Math.min((now-last)/1000,.05);last=now;G.rdt=dt;
+ let dt=Math.max(0,Math.min((now-last)/1000,.05));last=now;G.rdt=dt;
  document.body.classList.toggle('playing',G.state==='play'&&!G.paused&&!G.photo);document.body.classList.toggle('dev',!!DEV.on);if(G.photo&&G.state!=='play')photoToggle(false);
  if(G.state==='play'&&!G.paused&&!G.photo){
   updateCfx(dt);
