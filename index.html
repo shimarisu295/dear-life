@@ -5914,9 +5914,40 @@ function startAtk(e,a){if(!a._s&&(e.dmgMul||e.sc)){a={...a,_s:1};if(a.dmg)a.dmg=
  {const R=(e.type==='boss'||e.zb)&&a.kind==='circle'&&a.tx===undefined&&!a.leap&&!a.pillar&&REACH[e.type]&&REACH[e.type][a.sty];if(R){const k=(e.sc||1)/R[2];a={...a,off:R[0]*k,r:R[1]*k}}}
  if((e.type==='boss'||e.zb)&&!a._n){a={...a,_n:1};const stc=bossStc(e,a);
   if(stc){a.stc=stc;a.hold=BST_HD[stc]+(preSwing(e,{kind:a.kind,stc})?swg(a):0);a.wind=BST_RD[stc]+a.hold;if(a.sty==='jump')a.hopAt=BST_RD[stc]/a.wind;if(a.next)a.next={...a.next,_n:1}}}
- e.atk=a;e.st='wind';e.t=0;whOpen(e,a);{/* 予兆の閃き：弾ける攻撃は金、弾けない攻撃は赤 */const a0=a,tip=e.rig&&(e.rig.wtip||e.rig.handR);if(tip&&a.wind>.35)later(Math.max(.05,a.wind-.34),()=>{if(e.st!=='wind'||e.atk!==a0)return;const q=new V();tip.getWorldPosition(q);impactFx(q,a0.parry===false?0xff5a3a:0xffe6a8,.5*Math.min(1.6,e.sc||1));tone(a0.parry===false?520:1500,.12,'sine',.025,a0.parry===false?380:1900)})}e.tele.tm.color.setHex(a.parry===false?0xc77825:0xb0402e);if(Math.hypot(e.pos.x-P.pos.x,e.pos.z-P.pos.z)<13){(a.parry===false?SFX.teleO:SFX.teleR)();if(isBig(a,e)){const c=a.parry===false?0xff8a2a:0xff3a2a;burst(e.pos.clone().setY(2.3*(e.sc||1)+(e.type==='exec'?.6:0)),c,10,1.2,2.5,.45);tone(a.parry===false?320:700,.35,'sawtooth',.035,a.parry===false?520:1200)}}}
+ e.atk=a;e.st='wind';e.t=0;if(sgKey(a)){a.sgHit=0;sigil(e,a)}whOpen(e,a);{/* 予兆の閃き：弾ける攻撃は金、弾けない攻撃は赤 */const a0=a,tip=e.rig&&(e.rig.wtip||e.rig.handR);if(tip&&a.wind>.35)later(Math.max(.05,a.wind-.34),()=>{if(e.st!=='wind'||e.atk!==a0)return;const q=new V();tip.getWorldPosition(q);impactFx(q,a0.parry===false?0xff5a3a:0xffe6a8,.5*Math.min(1.6,e.sc||1));tone(a0.parry===false?520:1500,.12,'sine',.025,a0.parry===false?380:1900)})}e.tele.tm.color.setHex(a.parry===false?0xc77825:0xb0402e);if(Math.hypot(e.pos.x-P.pos.x,e.pos.z-P.pos.z)<13){(a.parry===false?SFX.teleO:SFX.teleR)();if(isBig(a,e)){const c=a.parry===false?0xff8a2a:0xff3a2a;burst(e.pos.clone().setY(2.3*(e.sc||1)+(e.type==='exec'?.6:0)),c,10,1.2,2.5,.45);tone(a.parry===false?320:700,.35,'sawtooth',.035,a.parry===false?520:1200)}}}
 function teleCenter(e,a){if(a.tx!==undefined)return new V(a.tx,0,a.tz);return new V(e.pos.x+Math.sin(e.face)*a.off,0,e.pos.z+Math.cos(e.face)*a.off)}
-function updateTele(e){const a=e.atk,k=clamp(e.t/a.wind,0,1),tm=e.tele.tm;tm.opacity=(.12+.5*k);
+/* ---------- 床の紋様（光の柱・儀式の予兆） ----------
+   外の輪＝当たる範囲。中心から光が広がり、輪まで満ちた瞬間に発動する。
+   仇は斧槍の盾の「十字と光輪」（金）、審問官は本の表紙の「骨の目」（青白） */
+const SG_PAL={vald:['#ffd27a','#fff3cf','#b8741e',0xffc45a],inq:['#7fd0ff','#e6f8ff','#1f6f9e',0x5ab8f0]},SG_K=256/244;
+const sgKey=a=>!!(a&&a.kind==='circle'&&(a.pillar||a.rite)),sgWho=e=>e.type==='boss'?'vald':'inq';
+function sgTex(w){return gc('sgTex'+w,()=>cvTex(512,512,g=>{const P=SG_PAL[w],T=Math.PI*2,R=248;g.translate(256,256);g.lineCap=g.lineJoin='round';
+ const ring=(r,lw,c)=>{g.strokeStyle=c;g.lineWidth=lw;g.beginPath();g.arc(0,0,r,0,T);g.stroke()},turn=(n,o,f)=>{for(let i=0;i<n;i++){g.save();g.rotate(o+i*T/n);f(i);g.restore()}},glow=f=>{g.save();g.shadowColor=P[0];g.shadowBlur=14;f();f();g.restore()},poly=q=>{g.beginPath();q.forEach((v,i)=>i?g.lineTo(v[0],v[1]):g.moveTo(v[0],v[1]));g.closePath();g.fill()};
+ glow(()=>ring(R-8,6,P[0]));ring(R-20,2,P[2]);
+ if(w==='vald'){g.fillStyle=P[2];turn(24,0,i=>poly([[-5,-224],[0,-200+(i%2)*14],[5,-224]]));
+  glow(()=>{g.fillStyle=P[1];ring(69,7,P[1]);turn(4,0,i=>{const L=i===2?168:132;poly([[-10,-16],[-15,-L*.8],[-34,-L],[0,-L-18],[34,-L],[15,-L*.8],[10,-16]])});turn(4,T/8,()=>poly([[0,-81],[8,-103],[0,-130],[-8,-103]]))})}
+ else{ring(R-46,2.5,P[2]);g.fillStyle=P[2];turn(8,0,()=>{g.beginPath();g.arc(0,-215,7,0,T);g.fill()});
+  glow(()=>{const s=1.22;g.strokeStyle=g.fillStyle=P[1];g.lineWidth=8*s;g.beginPath();g.moveTo(-128*s,0);g.quadraticCurveTo(0,-112*s,128*s,0);g.quadraticCurveTo(0,112*s,-128*s,0);g.stroke();ring(42*s,8*s,P[1]);g.beginPath();g.ellipse(0,0,9*s,34*s,0,0,T);g.fill();
+   for(let i=-3;i<=3;i++)for(const q of[-1,1]){const x=i*32*s,y=q*(66-Math.abs(i)*11)*s,ex=x*1.22;g.lineWidth=7*s;g.beginPath();g.moveTo(x,y);g.lineTo(ex,y+q*30*s);g.stroke();for(const d of[-4,4]){g.beginPath();g.arc(ex+d*s,y+q*34*s,5*s,0,T);g.fill()}}})}}))}
+const sgFillT=()=>gc('sgFill',()=>cvTex(128,128,g=>{const q=g.createRadialGradient(64,64,0,64,64,63);q.addColorStop(0,'#4a4a4a');q.addColorStop(.8,'#686868');q.addColorStop(.96,'#c8c8c8');q.addColorStop(1,'#000');g.fillStyle=q;g.beginPath();g.arc(64,64,63,0,7);g.fill()}));
+function sigil(e,a){const w=sgWho(e),lv=level,c=teleCenter(e,a),pg=gc('sgPl',()=>{const g=new THREE.PlaneGeometry(2,2);g.rotateX(-Math.PI/2);return g}),g=new THREE.Group();
+ const mk=(geo,o,n)=>{const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false,...o}));m.renderOrder=3+n;m.position.y=n*.004;g.add(m);return m},A=THREE.AdditiveBlending;
+ const dk=mk(circGeo,{color:0x000000},0),fl=mk(pg,{map:sgFillT(),color:SG_PAL[w][3],blending:A},1),em=mk(pg,{map:sgTex(w),blending:A},2);
+ dk.scale.setScalar(a.r);em.scale.setScalar(a.r*SG_K);g.rotation.y=Math.atan2(camera.position.x-c.x,camera.position.z-c.z);
+ const Y=()=>Math.max(.07,G.waterM?(G.wl||0)+.03:0);g.position.set(c.x,Y(),c.z);lv.add(g);
+ let k=0,end=null,op=0;/* end: 'hit' 発動 / 'off' 止められた */
+ cfx.push({t:0,dur:9,up:(f,d)=>{g.position.y=Y();
+  if(!end){if(level!==lv||e.st==='dead'||(e.st!=='wind'&&!a.sgHit))end='off';else if(a.sgHit)end='hit';else if(e.atk!==a)end='off';
+   if(end){f.t=0;f.dur=end==='hit'?.45:.18}}
+  if(!end){k=clamp(e.t/a.wind,0,1);op=Math.min(1,f.t/.12);fl.scale.setScalar(Math.max(.01,a.r*k));fl.material.opacity=op*(.55+.35*k);em.material.opacity=op*(.78+.22*k);dk.material.opacity=op*.38}
+  else{const q=1-Math.min(1,f.t/f.dur);if(end==='hit')fl.scale.setScalar(a.r);fl.material.opacity=(end==='hit'?1:.6*op)*q*q;em.material.opacity=op*q;dk.material.opacity=.38*op*q}},
+  done:()=>{lv.remove(g);for(const m of[dk,fl,em])m.material.dispose()}})}
+/* 紋様から立つ光の柱：外の筒は輪と同じ太さ。根元が明るく、上へ行くほど消える。芯は細く白い */
+function sgPillar(c,r,w){const lv=level,g=new THREE.Group(),T=gc('sgPilT',()=>cvTex(128,128,q=>{for(let x=0;x<128;x++){const b=.62+.2*Math.sin(x/128*Math.PI*2*5)+.18*Math.sin(x/128*Math.PI*2*13+1),l=q.createLinearGradient(0,128,0,0);for(const [o,v] of[[0,1],[.12,.7],[.5,.28],[1,0]]){const n=Math.round(255*v*b);l.addColorStop(o,`rgb(${n},${n},${n})`)}q.fillStyle=l;q.fillRect(x,0,1,128)}})),
+  G_=gc('sgPilG',()=>{const q=new THREE.CylinderGeometry(1,1,1,28,1,true);q.translate(0,.5,0);return q}),mk=(col,o)=>{const m=new THREE.Mesh(G_,new THREE.MeshBasicMaterial({map:T,color:col,transparent:true,opacity:o,blending:THREE.AdditiveBlending,depthWrite:false,side:DS,fog:false}));m.renderOrder=6;g.add(m);return m},o=mk(SG_PAL[w][3],1),n=mk(w==='inq'?0xe6f8ff:0xfff3cf,.8);
+ g.position.set(c.x,Math.max(.05,G.waterM?G.wl||0:0),c.z);lv.add(g);
+ cfx.push({t:0,dur:.7,up:f=>{const q=f.t/f.dur,h=1-Math.pow(1-Math.min(1,f.t/.12),3),d=1-q*q;o.scale.set(r*.97,.2+5.2*h,r*.97);const s=r*.5*(1-.75*q);n.scale.set(s,.2+6.5*h,s);o.material.opacity=d*.95;n.material.opacity=d*.75},done:()=>{lv.remove(g);o.material.dispose();n.material.dispose()}})}
+function updateTele(e){if(sgKey(e.atk)){hideTele(e);return}const a=e.atk,k=clamp(e.t/a.wind,0,1),tm=e.tele.tm;tm.opacity=(.12+.5*k);
  if(a.kind==='circle'){const c=teleCenter(e,a),m=e.tele.circ;m.visible=true;m.position.set(c.x,.07,c.z);m.scale.setScalar(a.r*(.4+.6*k))}
  else{const m=e.tele.line;m.visible=true;m.position.set(e.pos.x,.07,e.pos.z);m.rotation.y=e.face;const L=a.L||(a.kind==='shot'||a.kind==='spears'?14:a.kind==='chain'?11:a.kind==='flask'?12:13),W=a.W||(a.kind==='shot'?.22:a.kind==='spears'?.5:a.kind==='chain'?.3:a.kind==='flask'?.4:2.2);m.scale.set(W,1,L)}}
 /* 墓守：棺を床に叩きつける。めり込んで1.5秒抜けず、鎖が張って本人も動けない＝攻めどき */
@@ -5948,16 +5979,16 @@ function bossSwingFx(e,a,c){const sc=e.sc||1,col=e.type==='boss'?0xfff0c0:(e.zb&
  if(S==='jump'){e.hop=0;burst(c.clone().setY(.2),0x8a7a66,30,8,2,.7);shockRing(c.x,c.z,a.r+3,col,.5);G.shake=Math.max(G.shake,.6);noise(.6,.3,250,1,'lowpass')}
  if(S==='over')burst(c.clone().setY(.2),0xd8cfb4,16,5,3,.5)}
 function execAtk(e){
- const a=e.atk;hideTele(e);lgWallCounter(e);
- if(a.kind==='circle'){const c=teleCenter(e,a);burst(c.clone().setY(.3),a.parry===false?0xc77825:0x8a3020,a.r>3?20:8,a.r>3?7:3,1.5,.4);
+ const a=e.atk,sg=sgKey(a),sgC=sg?SG_PAL[sgWho(e)][3]:0;if(sg)a.sgHit=1;hideTele(e);lgWallCounter(e);
+ if(a.kind==='circle'){const c=teleCenter(e,a);burst(c.clone().setY(.3),sg?sgC:a.parry===false?0xc77825:0x8a3020,a.r>3?20:8,a.r>3?7:3,1.5,.4);
   if(a.r>3){G.shake=.4;SFX.heavy()}else SFX.swing();
   if(a.sty)bossSwingFx(e,a,c);
-  if(e.zb||e.type==='boss'){shockRing(c.x,c.z,a.r+1.2,e.zb?e.zb.col||0xffb070:0xfff0c0,.35);burst(c.clone().setY(.6),0xd8cfb4,14,6,3,.5);G.shake=Math.max(G.shake,.25)}
-  if(a.rite)burst(c.clone().setY(1.2),0xffe9a8,26,3,4,.8);
+  if(e.zb||e.type==='boss'){if(!sg)shockRing(c.x,c.z,a.r+1.2,e.zb?e.zb.col||0xffb070:0xfff0c0,.35);burst(c.clone().setY(.6),0xd8cfb4,14,6,3,.5);G.shake=Math.max(G.shake,.25)}
+  if(a.rite)burst(c.clone().setY(1.2),0xcfeaff,26,3,4,.8);
   if(a.leap){burst(e.pos.clone().setY(1),0xc9a54a,20,4,4,.6);e.pos.set(c.x,0,c.z);resolve(e.pos,e.rad);burst(c.clone().setY(.4),0xc9a54a,30,8,3,.7)}
-  if(a.pillar){const pl=new THREE.Mesh(pillarGeo,new THREE.MeshBasicMaterial({color:0xffe9a8,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false,side:DS}));pl.position.set(c.x,0,c.z);pl.scale.set(a.r*.95,1.6,a.r*.95);level.add(pl);G.fx.push({m:pl,t:.6});tone(900,.5,'sine',.06,300)}
+  if(a.pillar){sgPillar(c,a.r,sgWho(e));tone(900,.5,'sine',.06,300)}
   if(a.sty==='spin'){/* 剣が実際に通る、回転の真ん中で当たる */if(e.zb&&e.type==='exec')later(SPIN_T,()=>coffinSpill(e,c));later(SPIN_T*.5,()=>{if(e.st==='dead'||e.st==='stagger'||a.wh)return;if(Math.hypot(P.pos.x-c.x,P.pos.z-c.z)<=a.r+.35*fsc())hurtPlayer(a.dmg,e,a.parry===false?false:(a.parry||true))})}
-  else if(!a.wh&&Math.hypot(P.pos.x-c.x,P.pos.z-c.z)<=a.r+.35*fsc()){const hr=hurtPlayer(a.dmg,e,a.parry===false?false:(a.parry||true));if(a.rite&&hr!=='miss'&&hr!=='none')exorcise(30);if(e.st==='stagger')return}
+  else if(!a.wh&&Math.hypot(P.pos.x-c.x,P.pos.z-c.z)<=a.r+(sg?0:.35*fsc()))/* 紋様は足元が輪の中なら当たる */{const hr=hurtPlayer(a.dmg,e,a.parry===false?false:(a.parry||true));if(a.rite&&hr!=='miss'&&hr!=='none')exorcise(30);if(e.st==='stagger')return}
   if(a.coffin){coffinLand(e,c);endAtk(e,Math.max(a.rec,1.6));e.stuckT=G.time;return}
   if(a.next){startAtk(e,a.next);return}
   if(a.pillar>1){startAtk(e,{...a,pillar:a.pillar-1,tx:P.pos.x,tz:P.pos.z,wind:.55,_s:1});return}
